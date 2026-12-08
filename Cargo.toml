@@ -1,32 +1,21 @@
-[workspace]
-members = ["rs/cli"]
-resolver = "2"
-
-[workspace.package]
+[package]
+categories = ["command-line-utilities"]
+description = "The arc command: start coding agents against the Architect Inference exchange, manage API keys, sign in with the browser"
 edition = "2024"
+homepage = "https://inference.ai.exchange"
+keywords = ["llm", "cli", "coding-agent", "inference"]
+license = "Apache-2.0"
+name = "arc-cli"
 publish = false
+readme = "README.md"
+repository = "https://github.com/architect-xyz/arc-cli"
 version = "5.4.0"
 
-[workspace.lints.clippy]
-await_holding_lock = "warn"
-await_holding_refcell_ref = "warn"
-dbg_macro = "warn"
-float_cmp = "warn"
-if_let_mutex = "warn"
-large_futures = "warn"
-let_underscore_future = "warn"
-mem_forget = "warn"
-rc_mutex = "warn"
-unused_result_ok = "warn"
+[[bin]]
+name = "arc"
+path = "src/main.rs"
 
-# A doc link to an item that does not exist shows as plain text. Thus, a link
-# to a removed name looks the same as a link to a name that exists. This lint
-# is an error, not a warning, because otherwise nobody sees the problem.
-
-[workspace.lints.rustdoc]
-broken_intra_doc_links = "deny"
-
-[workspace.dependencies]
+[dependencies]
 anyhow = { version = "1.0", features = ["backtrace"] }
 axum = { version = "0.8.3", features = ["macros", "ws"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -39,7 +28,6 @@ dialoguer = { version = "0.12", default-features = false, features = [
 flate2 = { version = "1", default-features = false, features = [
   "rust_backend",
 ] }
-futures-util = "0.3"
 fuzzy-matcher = "0.3"
 hex = "0.4"
 jsonc-parser = { version = "0.34", features = ["cst", "serde_json"] }
@@ -55,8 +43,28 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 tar = { version = "0.4", default-features = false }
-tempfile = "3"
 tokio = { version = "1.41", features = ["full"] }
 toml = "0.9"
 toml_edit = "0.25"
 uuid = { version = "1.6", features = ["serde", "v4", "v5", "v7"] }
+
+[dev-dependencies]
+futures-util = "0.3"
+tempfile = "3"
+
+[lints.clippy]
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+dbg_macro = "warn"
+float_cmp = "warn"
+if_let_mutex = "warn"
+large_futures = "warn"
+let_underscore_future = "warn"
+mem_forget = "warn"
+rc_mutex = "warn"
+unused_result_ok = "warn"
+
+# A doc link to an item that does not exist shows as plain text, so a link to a
+# removed name looks correct. This lint is an error so that somebody sees it.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"

@@ -1,16 +1,4 @@
-# Arc CLI
-
-`arc` is the command-line tool for [Architect Inference](https://inference.ai.exchange),
-an auction exchange for LLM inference. Providers post standing offers. You send
-an ordinary OpenAI-format or Anthropic-format request. The exchange ranks the
-eligible offers, fixes a price cap before the first token, and charges for the
-tokens that the request used.
-
-`arc` starts the coding agent that you already use, with the exchange as its
-provider. It sets the base URL, the key and the model in the environment of
-that one process. It does not write a file of yours, and the key is never in a
-config file. It also manages your API keys, shows your balance and usage, and
-has a menu for all of this.
+# Arc CLI guide
 
 ## Install
 
@@ -27,7 +15,7 @@ change that: `INFERENCE_INSTALL_DIR` is the directory for the binary, and
 for a newer version once a day and print one line if there is one. The check
 is off when stderr is not a terminal, `CI` is set or `INFERENCE_NO_UPDATE_CHECK=1`.
 
-To build from source, see [Build from source](#build-from-source).
+To build from source, see [the README](../README.md#build-from-source).
 
 ## Quick start
 
@@ -330,51 +318,3 @@ arc record off                 # stop recording; arc record forget deletes the q
   prints a notice. `arc telemetry off` turns the events off.
 - `arc record` is separate from the usage event. It keeps your prompts on
   this computer, and only after you give consent for a project.
-
-## Build from source
-
-You need the Rust toolchain in [`rust-toolchain.toml`](../../rust-toolchain.toml).
-Run these commands in the repository root:
-
-```bash
-cargo build --release -p arc-cli    # the binary is target/release/arc
-cargo nextest run -p arc-cli        # or: cargo test -p arc-cli
-cargo clippy -p arc-cli --all-targets -- -D warnings
-```
-
-## How the source is organized
-
-```text
-src/
-  main.rs         starts the program and sends each command to its code
-  cli.rs          every command, flag and argument, and the usage-event names
-  api/            the account gateway and the exchange: records and clients
-  claude_home.rs  the Claude Code config directory of `arc claude`
-  commands/       one file for each command group: login, keys, workspace, jobs,
-                  model (and cap), connect
-  config/         the saved settings, and the environment applied on top
-  harness/        one file for each tool: a setup guide and a plan to start it
-  launch.rs       starts a tool or a program and reads the receipt afterwards
-  menu/           the menu: the banner, the classic list and the full screen
-    tui/            app (state and keys), ui (drawing), data (loading)
-  models/         the model list and its filters, name rules, picker and wizard
-  options.rs      `arc config`: the settings for coding agents
-  record/         the project link, the recording proxy, the queue and the review
-  session.rs      installed tools, the last session and the session receipt
-  telemetry.rs    the anonymous usage event
-```
-
-To add a tool, add a file in `src/harness/` and list it in
-`src/harness/mod.rs`. A guide never holds the key. A plan for a terminal tool
-writes no file that belongs to the user.
-
-## Contributing
-
-Format with rustfmt (`just format` in this repository), and make `cargo clippy` pass with no warning. Add a
-test for a change in behavior. Write a pull request title as a conventional
-commit, such as `feat(cli): add a flag`. The [changelog](CHANGELOG.md) comes
-from those titles.
-
-Documentation and code comments use short sentences, the active voice, and one
-word for one thing. State the rule and the reason for it in a comment, and do
-not repeat what the code already says.

@@ -1,6 +1,6 @@
 # Builds `arc` for macOS and Linux and makes the release `v<VERSION>`.
-# VERSION is `workspace.package.version` in Cargo.toml. The release needs a
-# `## <VERSION>` section in rs/cli/CHANGELOG.md, which gives its notes.
+# VERSION is `package.version` in Cargo.toml. The release needs a
+# `## <VERSION>` section in CHANGELOG.md, which gives its notes.
 name: Release
 
 on:
@@ -24,14 +24,14 @@ jobs:
             echo "::error::release only from main"
             exit 1
           fi
-          VERSION=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          VERSION=$(sed -n '/^\[package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
             echo "::error::v${VERSION} exists. Increase the version first."
             exit 1
           fi
-          awk -v want="${VERSION}" '/^## /{on = ($2 == want); next} on' rs/cli/CHANGELOG.md > notes.md
+          awk -v want="${VERSION}" '/^## /{on = ($2 == want); next} on' CHANGELOG.md > notes.md
           if ! grep -q . notes.md; then
-            echo "::error::rs/cli/CHANGELOG.md has no section for ${VERSION}"
+            echo "::error::CHANGELOG.md has no section for ${VERSION}"
             exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -55,7 +55,7 @@ jobs:
       - run: |
           rustup show
           rustup target add ${{ matrix.target }}
-      - run: cargo build --release --locked -p arc-cli --bin arc --target ${{ matrix.target }}
+      - run: cargo build --release --locked --bin arc --target ${{ matrix.target }}
         env:
           CARGO_PROFILE_RELEASE_STRIP: "true"
           CARGO_PROFILE_RELEASE_LTO: thin

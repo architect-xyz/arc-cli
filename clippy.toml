@@ -3,7 +3,3 @@ allow-expect-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 allow-unwrap-in-tests = true
-# Handlers return `Result<_, axum::response::Response>`, and a `Response` is
-# 128 bytes. From Rust 1.98, clippy refuses an error of that size at the
-# default threshold of 128.
-large-error-threshold = 256
