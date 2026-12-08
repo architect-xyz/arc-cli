@@ -1,8 +1,8 @@
 //! The recipes in `recipes/` at the repository root.
 //!
 //! A recipe holds the install command and the environment variables of one
-//! tool. The connect guide also reads the same files, so the
-//! three cannot set a tool up in different ways. See `recipes/README.md`.
+//! tool. The connect guide on the web reads the same files, so the two cannot
+//! set a tool up in different ways. See `recipes/README.md`.
 
 use super::{DEFAULT_OUTPUT_TOKENS, KEY_VAR, Launch};
 use std::collections::BTreeMap;
@@ -11,97 +11,67 @@ use std::sync::LazyLock;
 const FILES: &[(&str, &str)] = &[
     (
         "anthropic-sdk",
-        include_str!("../../../../recipes/anthropic-sdk.toml"),
+        include_str!("../../recipes/anthropic-sdk.toml"),
     ),
     (
         "claude-agent-sdk",
-        include_str!("../../../../recipes/claude-agent-sdk.toml"),
+        include_str!("../../recipes/claude-agent-sdk.toml"),
     ),
     (
         "claude-code",
-        include_str!("../../../../recipes/claude-code.toml"),
+        include_str!("../../recipes/claude-code.toml"),
     ),
-    ("cline", include_str!("../../../../recipes/cline.toml")),
-    ("codex", include_str!("../../../../recipes/codex.toml")),
-    ("comfyui", include_str!("../../../../recipes/comfyui.toml")),
+    ("cline", include_str!("../../recipes/cline.toml")),
+    ("codex", include_str!("../../recipes/codex.toml")),
+    ("comfyui", include_str!("../../recipes/comfyui.toml")),
     (
         "copilot-cli",
-        include_str!("../../../../recipes/copilot-cli.toml"),
+        include_str!("../../recipes/copilot-cli.toml"),
     ),
-    ("crush", include_str!("../../../../recipes/crush.toml")),
-    ("curl", include_str!("../../../../recipes/curl.toml")),
+    ("crush", include_str!("../../recipes/crush.toml")),
+    ("curl", include_str!("../../recipes/curl.toml")),
     (
         "deepseek-harness",
-        include_str!("../../../../recipes/deepseek-harness.toml"),
+        include_str!("../../recipes/deepseek-harness.toml"),
     ),
     (
         "factory-droid",
-        include_str!("../../../../recipes/factory-droid.toml"),
+        include_str!("../../recipes/factory-droid.toml"),
     ),
-    (
-        "freehand",
-        include_str!("../../../../recipes/freehand.toml"),
-    ),
-    ("goose", include_str!("../../../../recipes/goose.toml")),
-    (
-        "grok-build",
-        include_str!("../../../../recipes/grok-build.toml"),
-    ),
+    ("freehand", include_str!("../../recipes/freehand.toml")),
+    ("goose", include_str!("../../recipes/goose.toml")),
+    ("grok-build", include_str!("../../recipes/grok-build.toml")),
     (
         "hermes-agent",
-        include_str!("../../../../recipes/hermes-agent.toml"),
+        include_str!("../../recipes/hermes-agent.toml"),
     ),
-    (
-        "langchain",
-        include_str!("../../../../recipes/langchain.toml"),
-    ),
-    ("litellm", include_str!("../../../../recipes/litellm.toml")),
-    (
-        "llamaindex",
-        include_str!("../../../../recipes/llamaindex.toml"),
-    ),
-    ("mcp", include_str!("../../../../recipes/mcp.toml")),
-    ("n8n", include_str!("../../../../recipes/n8n.toml")),
-    ("omp", include_str!("../../../../recipes/omp.toml")),
+    ("langchain", include_str!("../../recipes/langchain.toml")),
+    ("litellm", include_str!("../../recipes/litellm.toml")),
+    ("llamaindex", include_str!("../../recipes/llamaindex.toml")),
+    ("mcp", include_str!("../../recipes/mcp.toml")),
+    ("n8n", include_str!("../../recipes/n8n.toml")),
+    ("omp", include_str!("../../recipes/omp.toml")),
     (
         "openai-agents-sdk",
-        include_str!("../../../../recipes/openai-agents-sdk.toml"),
+        include_str!("../../recipes/openai-agents-sdk.toml"),
     ),
-    (
-        "openai-sdk",
-        include_str!("../../../../recipes/openai-sdk.toml"),
-    ),
-    (
-        "openclaw",
-        include_str!("../../../../recipes/openclaw.toml"),
-    ),
-    (
-        "opencode",
-        include_str!("../../../../recipes/opencode.toml"),
-    ),
+    ("openai-sdk", include_str!("../../recipes/openai-sdk.toml")),
+    ("openclaw", include_str!("../../recipes/openclaw.toml")),
+    ("opencode", include_str!("../../recipes/opencode.toml")),
     (
         "openhands-cli",
-        include_str!("../../../../recipes/openhands-cli.toml"),
+        include_str!("../../recipes/openhands-cli.toml"),
     ),
     (
         "openhands-sdk",
-        include_str!("../../../../recipes/openhands-sdk.toml"),
+        include_str!("../../recipes/openhands-sdk.toml"),
     ),
-    (
-        "pgvector",
-        include_str!("../../../../recipes/pgvector.toml"),
-    ),
-    ("pi", include_str!("../../../../recipes/pi.toml")),
-    (
-        "pinecone",
-        include_str!("../../../../recipes/pinecone.toml"),
-    ),
-    ("qdrant", include_str!("../../../../recipes/qdrant.toml")),
-    (
-        "vercel-ai",
-        include_str!("../../../../recipes/vercel-ai.toml"),
-    ),
-    ("zcode", include_str!("../../../../recipes/zcode.toml")),
+    ("pgvector", include_str!("../../recipes/pgvector.toml")),
+    ("pi", include_str!("../../recipes/pi.toml")),
+    ("pinecone", include_str!("../../recipes/pinecone.toml")),
+    ("qdrant", include_str!("../../recipes/qdrant.toml")),
+    ("vercel-ai", include_str!("../../recipes/vercel-ai.toml")),
+    ("zcode", include_str!("../../recipes/zcode.toml")),
 ];
 
 pub struct Recipe {
@@ -364,6 +334,22 @@ mod tests {
             cap_usd: cap,
             ..Launch::default()
         }
+    }
+
+    #[test]
+    fn every_recipe_file_is_embedded() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/recipes");
+        let mut on_disk: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|entry| {
+                let name = entry.unwrap().file_name().into_string().unwrap();
+                name.strip_suffix(".toml").map(str::to_string)
+            })
+            .collect();
+        on_disk.sort();
+        let mut embedded: Vec<&str> = FILES.iter().map(|(id, _)| *id).collect();
+        embedded.sort_unstable();
+        assert_eq!(on_disk, embedded, "add each recipe to FILES");
     }
 
     #[test]

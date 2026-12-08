@@ -3,17 +3,14 @@
 Open an issue to report a bug or to ask for a change. Open a pull request
 against `main`.
 
-```bash
-cargo test --locked
-cargo clippy --locked --all-targets -- -D warnings
-```
+1. Make the change, with a test for each change in behavior.
+2. Run `just format`, then `just check`. `just format` needs the nightly
+   rustfmt: `rustup toolchain install nightly --component rustfmt`.
+3. Write the pull request title as a conventional commit, such as
+   `feat(claude): add a flag`.
 
-`recipes/` holds the setup of each tool. Other Architect applications also read
-these files, so a change to their format needs a maintainer to agree.
+[`AGENTS.md`](AGENTS.md) has the rules for the code. They apply to people and to
+coding agents. To add a tool, follow
+[the add-harness steps](.agents/skills/add-harness/SKILL.md).
 
-## Release (maintainers)
-
-1. In one pull request, increase `version` in `Cargo.toml`, run `cargo check`
-   to update `Cargo.lock`, and add a `## <VERSION>` section to
-   `rs/cli/CHANGELOG.md`.
-2. After the merge, run the **Release** workflow on `main`.
+Maintainers release with [the release steps](.agents/skills/release/SKILL.md).

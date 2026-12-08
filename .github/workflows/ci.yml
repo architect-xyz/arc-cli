@@ -9,6 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  # rustfmt.toml uses options that only the nightly rustfmt has.
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal --component rustfmt
+      - run: cargo +nightly fmt --all -- --check
+
   test:
     strategy:
       matrix:

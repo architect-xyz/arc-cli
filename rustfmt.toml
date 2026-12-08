@@ -1,6 +1,3 @@
 edition = "2024"
 format_generated_files = false
 group_imports = "One"
-# A crate under rs/vendor-internal is a git-subrepo. It keeps the format of
-# its source repository, and this repository does not edit it.
-ignore = ["rs/vendor-internal/"]

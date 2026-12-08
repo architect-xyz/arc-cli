@@ -1,8 +1,8 @@
 # Changelog
 
-Every release of the `liquid` command, newest first. The version is the version
-of the whole repository. Written by `just advance-version` from the pull
-request titles whose scope is `cli`, such as `feat(cli): add a flag`.
+Every release of `arc` (named `liquid` in older releases), newest first. Add a
+`## <version> -- <date>` section in the pull request that increases the version.
+The release workflow uses that section as the release notes.
 
 ## 5.3.0 -- 2026-12-07
 
