@@ -2,7 +2,9 @@
 
 `arc` is the command-line tool for [Architect Inference](https://inference.ai.exchange).
 
-See [the CLI guide](rs/cli/README.md) to install and use it.
+- [How to install and use `arc`](rs/cli/README.md)
+- [How to contribute](CONTRIBUTING.md)
+- [How to report a vulnerability](SECURITY.md)
 
 ## License
 

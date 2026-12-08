@@ -1,0 +1,100 @@
+# Builds `arc` for macOS and Linux and makes the release `v<VERSION>`.
+# VERSION is `workspace.package.version` in Cargo.toml. The release needs a
+# `## <VERSION>` section in rs/cli/CHANGELOG.md, which gives its notes.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::release only from main"
+            exit 1
+          fi
+          VERSION=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::v${VERSION} exists. Increase the version first."
+            exit 1
+          fi
+          awk -v want="${VERSION}" '/^## /{on = ($2 == want); next} on' rs/cli/CHANGELOG.md > notes.md
+          if ! grep -q . notes.md; then
+            echo "::error::rs/cli/CHANGELOG.md has no section for ${VERSION}"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-15 }
+          - { target: x86_64-apple-darwin, os: macos-15, cross: true }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup show
+          rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked -p arc-cli --bin arc --target ${{ matrix.target }}
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: "true"
+          CARGO_PROFILE_RELEASE_LTO: thin
+      # The Intel macOS binary does not run on the Apple silicon runner.
+      - name: Check the version of the binary
+        if: ${{ !matrix.cross }}
+        run: test "$(./target/${{ matrix.target }}/release/arc --version)" = "arc ${{ needs.check.outputs.version }}"
+      # The installer expects `liquid`, the old name, next to `arc`.
+      - name: Package
+        run: |
+          NAME="arc-${{ needs.check.outputs.version }}-${{ matrix.target }}.tar.gz"
+          mkdir -p dist stage
+          cp target/${{ matrix.target }}/release/arc stage/arc
+          cp stage/arc stage/liquid
+          tar -czf "dist/${NAME}" -C stage arc liquid
+          (cd dist && shasum -a 256 "${NAME}" > "${NAME}.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arc-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notes
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: arc-*
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ needs.check.outputs.version }}" dist/* \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "arc ${{ needs.check.outputs.version }}" --notes-file notes.md
