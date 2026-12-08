@@ -1,0 +1,33 @@
+configure = '''(
+  set -eu
+  opencode_config_dir=~/.config/opencode
+  mkdir -p "$opencode_config_dir"
+  touch "$opencode_config_dir/opencode.json"
+  opencode_config_tmp=$(mktemp "$opencode_config_dir/opencode.json.XXXXXX")
+  trap 'rm -f "$opencode_config_tmp"' EXIT
+  jq --slurpfile current "$opencode_config_dir/opencode.json" '
+    . as $setup | ($current[0] // {}) |
+    .provider.architect = $setup.provider.architect |
+    ."$schema" //= $setup."$schema"
+  ' <<'EOF' > "$opencode_config_tmp"
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "architect": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Architect Inference",
+      "options": {
+        "baseURL": "{{origin}}/v1",
+        "apiKey": "{env:ARCHITECT_API_KEY}",
+        "headers": {
+          "X-Title": "OpenCode"
+        }
+      },
+      "models": {{models}}
+    }
+  }
+}
+EOF
+  mv "$opencode_config_tmp" "$opencode_config_dir/opencode.json"
+)'''
+install = "npm install -g opencode-ai"

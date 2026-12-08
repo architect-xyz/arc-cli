@@ -1,0 +1,242 @@
+//! What each tool receives when `arc` starts it.
+
+use crate::support::{UNKNOWN_MODEL, World};
+use serde_json::Value;
+
+fn started(world: &World, tool: &str, args: &[&str]) {
+    let output = world.run(tool, args);
+    assert!(
+        output.status.success(),
+        "{tool} did not start: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn opencode_lists_every_chat_model_of_the_exchange() {
+    let world = World::new();
+    world.fake_tool("opencode");
+    started(&world, "opencode", &[]);
+    let config: Value = serde_json::from_str(&world.recorded("opencode_config")).unwrap();
+    let models = config["provider"]["architect"]["models"]
+        .as_object()
+        .unwrap();
+    let mut ids: Vec<_> = models.keys().map(String::as_str).collect();
+    ids.sort();
+    assert_eq!(
+        ids,
+        ["architect.auto", "byok-bedrock/claude-opus-5-5", "gpt-5"],
+        "the model without tool calls is left out"
+    );
+    assert_eq!(models["gpt-5"]["limit"]["context"], 400_000);
+}
+
+#[test]
+fn opencode_2_runs_a_server_with_the_key_of_this_run() {
+    let world = World::new();
+    world.fake_tool_version("opencode", "2.4.1");
+    started(&world, "opencode", &["--continue"]);
+    assert_eq!(world.recorded("args"), "--standalone\n--continue\n");
+
+    started(&world, "opencode", &["--server=http://x.test"]);
+    assert_eq!(world.recorded("args"), "--server=http://x.test\n");
+
+    world.fake_tool_version("opencode", "1.14.3");
+    started(&world, "opencode", &[]);
+    assert_eq!(world.recorded("args"), "\n", "OpenCode 1 has no such flag");
+}
+
+#[test]
+fn opencode_sends_the_saved_rules_for_every_model() {
+    let world = World::new();
+    world.fake_tool("opencode");
+    std::fs::create_dir_all(world.home().join(".config/liquid")).unwrap();
+    std::fs::write(
+        world.home().join(".config/liquid/config.toml"),
+        "rules = '{\"retention_policy\":\"allowed\"}'\n",
+    )
+    .unwrap();
+    started(&world, "opencode", &[]);
+    let config: Value = serde_json::from_str(&world.recorded("opencode_config")).unwrap();
+    assert_eq!(
+        config["provider"]["architect"]["options"]["headers"]["x-architect-rules"],
+        r#"{"retention_policy":"allowed"}"#
+    );
+}
+
+#[test]
+fn crush_adds_every_chat_model_of_the_exchange() {
+    let world = World::new();
+    world.fake_tool("crush");
+    started(&world, "crush", &[]);
+    let rc = world.home_file(".config/arc/crush/crushrc");
+    assert_eq!(rc.matches("model add ").count(), 3);
+    assert!(rc.contains("model add 'architect/gpt-5' --name 'gpt-5' --context-window 400000"));
+    assert!(!rc.contains("no-tools"));
+}
+
+#[test]
+fn grok_build_declares_every_chat_model_of_the_exchange() {
+    let world = World::new();
+    world.fake_tool("grok");
+    started(&world, "grok-build", &[]);
+    let config = world.home_file(".arc/grok/config.toml");
+    assert!(config.contains("[model.\"gpt-5\"]"));
+    assert!(!config.contains("no-tools"));
+}
+
+#[test]
+fn a_resume_option_reaches_each_tool_that_has_one() {
+    for (tool, program, expected) in [
+        ("opencode", "opencode", vec!["--continue"]),
+        ("crush", "crush", vec!["--continue"]),
+        ("claude-code", "claude", vec!["--continue"]),
+        ("pi", "pi", vec!["--continue"]),
+        ("codex", "codex", vec!["resume", "--last"]),
+        ("openhands-cli", "openhands", vec!["--resume", "--last"]),
+        ("grok-build", "grok", vec!["--continue"]),
+        ("hermes-agent", "hermes", vec!["--continue"]),
+        ("goose", "goose", vec!["--resume"]),
+        ("freehand", "freehand", vec!["--continue"]),
+    ] {
+        let world = World::new();
+        world.fake_tool(program);
+        started(&world, tool, &expected);
+        let args = world.args();
+        assert!(
+            args.windows(expected.len()).any(|w| w == expected),
+            "{tool} got {args:?}"
+        );
+    }
+}
+
+#[test]
+fn flags_that_arc_does_not_own_reach_the_tool_in_order() {
+    let world = World::new();
+    world.fake_tool("claude");
+    started(
+        &world,
+        "claude-code",
+        &["--add-dir=src", "--yolo", "-p", "hi"],
+    );
+    let args = world.args();
+    let tail: Vec<_> = args
+        .iter()
+        .rev()
+        .take(4)
+        .rev()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(tail, ["--add-dir=src", "--yolo", "-p", "hi"]);
+}
+
+#[test]
+fn a_worktree_flag_after_an_unknown_flag_reaches_the_tool() {
+    let world = World::new();
+    world.fake_tool("claude");
+    started(
+        &world,
+        "claude-code",
+        &["--yolo", "--worktree", "tree", "-p", "hi"],
+    );
+    let args = world.args();
+    assert_eq!(
+        &args[args.len() - 5..],
+        ["--yolo", "--worktree", "tree", "-p", "hi"]
+    );
+}
+
+#[test]
+fn a_leading_double_dash_passes_a_flag_that_arc_owns() {
+    let world = World::new();
+    world.fake_tool("claude");
+    started(&world, "claude-code", &["--", "--model", "sonnet"]);
+    let args = world.args();
+    assert_eq!(&args[args.len() - 2..], ["--model", "sonnet"]);
+}
+
+#[test]
+fn a_flag_that_arc_sets_itself_gets_a_warning() {
+    let world = World::new();
+    world.fake_tool("claude");
+    let output = world.run("claude-code", &["--mcp-config", "x.json"]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("`--mcp-config`"), "{stderr}");
+}
+
+/// Runs `arc claude`, with `glm-5.3` saved as `arc model`. Claude Code runs
+/// the shell commands of `during` before it ends. Returns the config file after.
+fn config_after_a_session(during: &str) -> String {
+    let world = World::new();
+    world.fake_claude();
+    std::fs::create_dir_all(world.home().join(".config/arc")).unwrap();
+    std::fs::write(
+        world.home().join(".config/arc/config.toml"),
+        "model = \"glm-5.3\"\ntelemetry = false\n",
+    )
+    .unwrap();
+    let output = world
+        .arc()
+        .arg("claude")
+        .env("ARC", env!("CARGO_BIN_EXE_arc"))
+        .env("DURING", during)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        world.recorded("claude_model").contains("gpt-5"),
+        "the other session ran"
+    );
+    world.home_file(".config/arc/config.toml")
+}
+
+const OTHER_SESSION: &str = r#"DURING= "$ARC" claude -m gpt-5"#;
+
+#[test]
+fn a_session_does_not_save_the_model_of_another_session() {
+    let config = config_after_a_session(OTHER_SESSION);
+    assert!(config.starts_with("model = \"glm-5.3\""), "{config}");
+}
+
+#[test]
+fn a_model_choice_stays_when_another_session_starts() {
+    let choose =
+        r#"printf '{"model":"cc.anthropic/kimi-k3.1-pro"}' > "$CLAUDE_CONFIG_DIR/settings.json""#;
+    let config = config_after_a_session(&format!("{choose}\n{OTHER_SESSION}"));
+    assert!(config.starts_with("model = \"kimi-k3.1-pro\""), "{config}");
+}
+
+#[test]
+fn a_model_that_the_exchange_does_not_provide_starts_no_tool() {
+    let world = World::new();
+    world.fake_claude();
+    let model = format!("{UNKNOWN_MODEL}-5.9");
+    let output = world.arc().args(["claude", "-m", &model]).output().unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(&format!("{model} is not provided")),
+        "{stderr}"
+    );
+    assert!(
+        !world.dir.path().join("record/claude_model").exists(),
+        "Claude Code started"
+    );
+}
+
+#[test]
+fn a_name_that_the_model_list_leaves_out_starts_the_tool() {
+    let world = World::new();
+    world.fake_claude();
+    started(&world, "claude", &["-m", "collection:deepseek"]);
+    assert!(
+        world
+            .recorded("claude_model")
+            .ends_with("collection:deepseek")
+    );
+}

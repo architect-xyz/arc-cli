@@ -1,0 +1,23 @@
+[[code]]
+content = '''curl {{origin}}/v1/chat/completions \
+  -H "Authorization: Bearer $ARCHITECT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "{{model}}",
+    "messages": [{"role": "user", "content": "hello"}]
+  }''''
+label = "curl"
+language = "bash"
+
+
+[[code]]
+content = '''curl {{origin}}/v1/images/generations \
+  -H "Authorization: Bearer $ARCHITECT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "{{model}}",
+    "prompt": "A red bicycle leaning on a brick wall",
+    "n": 1
+  }''''
+label = "curl (images)"
+language = "bash"

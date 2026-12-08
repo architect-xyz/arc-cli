@@ -1,0 +1,23 @@
+install = '''# Python 3.9 or later
+pip install llama-index-embeddings-openai-like'''
+
+[[code]]
+content = '''import os
+from llama_index.embeddings.openai_like import OpenAILikeEmbedding
+
+embed_model = OpenAILikeEmbedding(
+    model_name="text-embedding-3-small",
+    api_base="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+    embed_batch_size=64,
+)
+
+vectors = embed_model.get_text_embedding_batch(["a cat on a bicycle", "a dog in a car"])
+print(len(vectors), len(vectors[0]))
+
+# To use it in every index and query engine:
+from llama_index.core import Settings
+
+Settings.embed_model = embed_model'''
+label = "Python"
+language = "python"

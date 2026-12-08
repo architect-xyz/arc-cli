@@ -1,0 +1,8 @@
+configure = '''openclaw plugins install clawhub:@architect-xyz/openclaw-liquid-inference@0.1.3 --accept-capabilities &&
+openclaw config set plugins.entries.liquid.config.baseUrl '"{{origin}}/v1"' --strict-json &&
+printf '%s\n' "$ARCHITECT_API_KEY" | openclaw models auth paste-api-key --provider liquid --agent main &&
+openclaw config set agents.defaults.model.primary "liquid/{{model}}"'''
+install = "npm install -g openclaw"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."

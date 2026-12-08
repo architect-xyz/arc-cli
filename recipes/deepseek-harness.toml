@@ -1,0 +1,35 @@
+install = "npm install -g @deepseek-ai/dsh"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[files]]
+content = '''- id: llm-pi-ai
+  config:
+    providers:
+      architect:
+        displayName: Architect Inference
+        apiKeyEnv: ARCHITECT_API_KEY
+        api: openai-completions
+        baseURL: "{{origin}}/v1"
+        headers:
+          X-Title: DeepSeek Harness
+          x-architect-cap-usd: "{{cap_usd:1.00}}"
+        defaultContextWindow: {{context_limit}}
+        defaultMaxTokens: {{output_limit}}
+        cacheRetention: long
+        compat:
+          supportsLongCacheRetention: true
+        models:
+          - id: "{{model}}"
+            input: [text, image]
+- id: agent-default-model
+  config:
+    provider: architect
+    model: "{{model}}"
+- {id: web-search-deepseek, disabled: true}
+- id: tool-web
+  config:
+    search: false
+'''
+path = "~/.arc/dsh.patch.yml"

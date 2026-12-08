@@ -1,0 +1,44 @@
+[[code]]
+content = '''import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+)
+
+client.chat.completions.create(
+    model="{{model}}",
+    messages=[{"role": "user", "content": "hello"}],
+    # The preset applies its saved models, strategy and limits.
+)'''
+label = "Python"
+language = "python"
+
+[[code]]
+content = '''import OpenAI from 'openai'
+
+const client = new OpenAI({
+  baseURL: '{{origin}}/v1',
+  apiKey: process.env.ARCHITECT_API_KEY,
+})
+
+const completion = await client.chat.completions.create({
+  model: '{{model}}',
+  messages: [{ role: 'user', content: 'hello' }],
+  // The preset applies its saved models, strategy and limits.
+})'''
+label = "TypeScript"
+language = "typescript"
+
+[[code]]
+content = '''# The preset applies its saved models, strategy and limits.
+curl {{origin}}/v1/chat/completions \
+  -H "Authorization: Bearer $ARCHITECT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "{{model}}",
+    "messages": [{"role": "user", "content": "hello"}]
+  }''''
+label = "curl"
+language = "bash"

@@ -1,0 +1,9 @@
+configure = '''hermes plugins install architect-xyz/hermes-liquid-inference --ref 8667e5284836fcef447ef8f43865e88edbaf8ab3 --enable &&
+hermes config set model.provider architect &&
+hermes config set model.default "{{model}}"'''
+install = '''curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/818c13be1dc4fd28987e1e881a9408224afd4535/scripts/install.sh | bash -s -- --commit 818c13be1dc4fd28987e1e881a9408224afd4535 --skip-setup
+export PATH="$HOME/.local/bin:$PATH"'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+ARCHITECT_BASE_URL = "{{origin}}/v1"

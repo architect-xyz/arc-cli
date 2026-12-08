@@ -1,0 +1,48 @@
+install = '''# Python 3.9 or later
+pip install openai qdrant-client'''
+
+[[code]]
+content = '''import os
+
+from openai import OpenAI
+from qdrant_client import QdrantClient, models
+
+MODEL = "text-embedding-3-small"
+openai = OpenAI(
+    base_url="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+)
+qdrant = QdrantClient(
+    url=os.environ["QDRANT_URL"],
+    api_key=os.environ.get("QDRANT_API_KEY"),
+)
+
+
+def embed(texts):
+    result = openai.embeddings.create(model=MODEL, input=texts)
+    return [item.embedding for item in result.data]
+
+
+qdrant.create_collection(
+    collection_name="documents",
+    vectors_config=models.VectorParams(size=1536, distance=models.Distance.COSINE),
+)
+
+texts = ["a cat on a bicycle", "a dog in a car"]
+qdrant.upsert(
+    collection_name="documents",
+    points=[
+        models.PointStruct(id=i, vector=vector, payload={"body": text})
+        for i, (text, vector) in enumerate(zip(texts, embed(texts)))
+    ],
+)
+
+hits = qdrant.query_points(
+    collection_name="documents",
+    query=embed(["an animal on two wheels"])[0],
+    limit=3,
+).points
+for hit in hits:
+    print(f"{hit.score:.3f}  {hit.payload['body']}")'''
+label = "Python"
+language = "python"

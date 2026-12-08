@@ -1,0 +1,64 @@
+install = '''# Python 3.10 or newer
+pip install claude-agent-sdk
+
+# TypeScript, Node 18 or newer
+npm install @anthropic-ai/claude-agent-sdk'''
+
+[env.vars]
+ANTHROPIC_AUTH_TOKEN = "$ARCHITECT_API_KEY"
+ANTHROPIC_BASE_URL = "{{origin}}"
+ANTHROPIC_DEFAULT_HAIKU_MODEL = "cc.anthropic/{{model}}"
+ANTHROPIC_MODEL = "cc.anthropic/{{model}}"
+CLAUDE_CODE_SUBAGENT_MODEL = "cc.anthropic/{{model}}"
+
+ANTHROPIC_API_KEY = ""
+ANTHROPIC_CUSTOM_HEADERS = "x-architect-cap-usd: {{cap_usd:0.50}}"
+CLAUDE_CODE_ATTRIBUTION_HEADER = "0"
+CLAUDE_CODE_AUTO_MODE_SERVER = "0"
+# At high effort, Claude Code requests 32,000 output tokens by default. The
+# matcher refuses that as output_bound_unsupported for an offer with a lower
+# limit. This value also keeps the cap of each request small. An offer
+# registered with a lower limit needs a lower number.
+CLAUDE_CODE_MAX_OUTPUT_TOKENS = "{{output_limit}}"
+
+[[code]]
+content = '''import asyncio
+import os
+
+from claude_agent_sdk import ClaudeAgentOptions, query
+
+options = ClaudeAgentOptions(
+    env={
+        {{env_python}}
+    },
+    setting_sources=[],
+    allowed_tools=["Read", "Glob"],
+)
+
+
+async def main():
+    async for message in query(prompt="List the files here.", options=options):
+        print(message)
+
+
+asyncio.run(main())'''
+label = "Python"
+language = "python"
+
+[[code]]
+content = '''import { query } from '@anthropic-ai/claude-agent-sdk'
+
+const options = {
+  env: {
+    ...process.env,
+    {{env_typescript}}
+  },
+  settingSources: [],
+  allowedTools: ['Read', 'Glob'],
+}
+
+for await (const message of query({ prompt: 'List the files here.', options })) {
+  console.log(message)
+}'''
+label = "TypeScript"
+language = "typescript"

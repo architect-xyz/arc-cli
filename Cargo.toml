@@ -1,0 +1,62 @@
+[workspace]
+members = ["rs/cli"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+publish = false
+version = "5.3.1"
+
+[workspace.lints.clippy]
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+dbg_macro = "warn"
+float_cmp = "warn"
+if_let_mutex = "warn"
+large_futures = "warn"
+let_underscore_future = "warn"
+mem_forget = "warn"
+rc_mutex = "warn"
+unused_result_ok = "warn"
+
+# A doc link to an item that does not exist shows as plain text. Thus, a link
+# to a removed name looks the same as a link to a name that exists. This lint
+# is an error, not a warning, because otherwise nobody sees the problem.
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.dependencies]
+anyhow = { version = "1.0", features = ["backtrace"] }
+axum = { version = "0.8.3", features = ["macros", "ws"] }
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+console = "0.16"
+dialoguer = { version = "0.12", default-features = false, features = [
+  "fuzzy-select",
+  "password",
+] }
+flate2 = { version = "1", default-features = false, features = [
+  "rust_backend",
+] }
+futures-util = "0.3"
+fuzzy-matcher = "0.3"
+hex = "0.4"
+jsonc-parser = { version = "0.34", features = ["cst", "serde_json"] }
+ratatui = "0.30"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = [
+  "json",
+  "stream",
+  "rustls-tls",
+] }
+semver = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+tokio = { version = "1.41", features = ["full"] }
+toml = "0.9"
+toml_edit = "0.25"
+uuid = { version = "1.6", features = ["serde", "v4", "v5", "v7"] }

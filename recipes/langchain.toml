@@ -1,0 +1,15 @@
+install = '''# Python 3.10 or later
+pip install langchain-openai'''
+
+[[code]]
+content = '''import os
+from langchain_openai import ChatOpenAI
+
+llm = ChatOpenAI(
+    base_url="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+    model="{{model}}",
+    default_headers={"X-Title": "LangChain"},
+)'''
+label = "Python"
+language = "python"

@@ -1,0 +1,53 @@
+install = '''# Python 3.9 or later
+pip install openai "psycopg[binary]"'''
+
+[[code]]
+content = '''CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE documents (
+  id bigserial PRIMARY KEY,
+  body text NOT NULL,
+  embedding vector(1536) NOT NULL
+);
+
+CREATE INDEX documents_embedding_idx
+  ON documents USING hnsw (embedding vector_cosine_ops);'''
+label = "SQL"
+language = "sql"
+
+[[code]]
+content = '''import os
+
+import psycopg
+from openai import OpenAI
+
+MODEL = "text-embedding-3-small"
+client = OpenAI(
+    base_url="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+)
+
+
+def embed(texts):
+    result = client.embeddings.create(model=MODEL, input=texts)
+    return [item.embedding for item in result.data]
+
+
+texts = ["a cat on a bicycle", "a dog in a car"]
+with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    for text, vector in zip(texts, embed(texts)):
+        conn.execute(
+            "INSERT INTO documents (body, embedding) VALUES (%s, %s::vector)",
+            (text, str(vector)),
+        )
+
+    query = embed(["an animal on two wheels"])[0]
+    rows = conn.execute(
+        "SELECT body, embedding <=> %s::vector AS distance "
+        "FROM documents ORDER BY distance LIMIT 3",
+        (str(query),),
+    ).fetchall()
+    for body, distance in rows:
+        print(f"{distance:.3f}  {body}")'''
+label = "Python"
+language = "python"

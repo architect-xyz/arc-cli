@@ -1,0 +1,15 @@
+configure = '''export ARCHITECT_API_KEY=$ARCHITECT_API_KEY
+set -e
+umask 077
+cline_settings="$HOME/.cline/data/settings/providers.json"
+cline_saved=$(mktemp)
+trap 'rm -f "$cline_saved" "$cline_settings.new"' EXIT
+if [ -f "$cline_settings" ]; then
+  jq '.' "$cline_settings" > "$cline_saved"
+else
+  printf '{}' > "$cline_saved"
+fi
+cline auth --provider openai-compatible --apikey "$ARCHITECT_API_KEY" --modelid '{{model}}' --baseurl '{{origin}}/v1'
+jq --slurpfile saved "$cline_saved" '$saved[0] * . | .providers["openai-compatible"].settings |= (.maxTokens = {{output_limit}} | .headers = ((.headers // {}) | with_entries(select((.key | ascii_downcase) != "x-title" and (.key | ascii_downcase) != "x-architect-cap-usd")) + {"X-Title": "Cline", "x-architect-cap-usd": "1.00"}))' "$cline_settings" > "$cline_settings.new" && mv "$cline_settings.new" "$cline_settings"'''
+install = '''npm install -g cline
+npm rebuild -g cline'''

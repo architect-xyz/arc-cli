@@ -1,0 +1,23 @@
+install = "npm install -g @xai-official/grok"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+# Grok Build reads this folder instead of `~/.grok`, so its own sign-in and settings stay as they are.
+GROK_HOME = "$HOME/.arc/grok"
+
+[[files]]
+content = '''[models]
+default = "architect"
+session_summary = "architect"
+
+[model.architect]
+model = "{{model}}"
+name = "Architect Inference"
+base_url = "{{origin}}/v1"
+env_key = "ARCHITECT_API_KEY"
+api_backend = "chat_completions"
+context_window = {{context_limit}}
+max_completion_tokens = {{output_limit}}
+extra_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}" }
+'''
+path = "~/.arc/grok/config.toml"

@@ -1,0 +1,11 @@
+pub(super) mod cherry;
+pub(super) mod comfyui;
+pub(super) mod cursor;
+pub(super) mod kilo;
+pub(super) mod n8n;
+pub(super) mod openwebui;
+pub(super) mod ragflow;
+pub(super) mod reason;
+pub(super) mod rikkahub;
+pub(super) mod roo;
+pub(super) mod zcode;

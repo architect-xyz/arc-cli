@@ -1,0 +1,21 @@
+install = "bun install -g @oh-my-pi/pi-coding-agent"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[files]]
+content = '''providers:
+  architect:
+    baseUrl: "{{origin}}/v1"
+    api: openai-completions
+    apiKey: ARCHITECT_API_KEY
+    auth: apiKey
+    authHeader: true
+    headers:
+      X-Title: Oh My Pi
+      x-architect-cap-usd: "1.00"
+    models:
+      - id: "{{model}}"
+    discovery:
+      type: openai-models-list'''
+path = "~/.omp/profiles/architect/agent/models.yml"

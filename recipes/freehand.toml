@@ -1,0 +1,26 @@
+configure = '''python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path.home() / ".freehand" / "config.json"
+config = json.loads(path.read_text()) if path.exists() else {}
+config.update({
+    "provider": "openai-chat",
+    "api_base": "{{origin}}/v1",
+    "api_key_env": "ARCHITECT_API_KEY",
+    "model": "{{model}}",
+})
+extra = config.get("request_extra") or {}
+extra["exchange"] = {**(extra.get("exchange") or {}), "cap_usd": {{cap_usd:1.00}}}
+config["request_extra"] = extra
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(config, indent=2) + "\n")
+PY'''
+install = '''# Python 3.10 or newer. Or: uv tool install freehand-ai
+pip install freehand-ai'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[cli]
+install = "uv tool install freehand-ai"

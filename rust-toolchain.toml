@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100"
+# `rust-analyzer` is here so editors use the one built for this toolchain. The
+# extension ships its own, which is newer than the pinned channel and gives a
+# warning that it cannot work correctly against it.
+components = ["rustfmt", "clippy", "rust-analyzer"]

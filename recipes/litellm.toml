@@ -1,0 +1,16 @@
+install = '''# Python 3.10 or later
+pip install litellm'''
+
+[[code]]
+content = '''import os
+import litellm
+
+response = litellm.completion(
+    model="openai/{{model}}",
+    api_base="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+    extra_headers={"X-Title": "LiteLLM"},
+    messages=[{"role": "user", "content": "hello"}],
+)'''
+label = "Python"
+language = "python"

@@ -1,0 +1,32 @@
+[[code]]
+content = '''import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="{{origin}}",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+)
+
+client.messages.create(
+    model="{{model}}",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "hello"}],
+)'''
+label = "Python"
+language = "python"
+
+[[code]]
+content = '''import Anthropic from '@anthropic-ai/sdk'
+
+const client = new Anthropic({
+  baseURL: '{{origin}}',
+  apiKey: process.env.ARCHITECT_API_KEY,
+})
+
+const message = await client.messages.create({
+  model: '{{model}}',
+  max_tokens: 1024,
+  messages: [{ role: 'user', content: 'hello' }],
+})'''
+label = "TypeScript"
+language = "typescript"

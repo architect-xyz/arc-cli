@@ -1,0 +1,34 @@
+install = '''# native installer (macOS, Linux, WSL)
+curl -fsSL https://claude.ai/install.sh | bash
+
+# or with npm
+npm install -g @anthropic-ai/claude-code'''
+
+[env.vars]
+ANTHROPIC_AUTH_TOKEN = "$ARCHITECT_API_KEY"
+ANTHROPIC_BASE_URL = "{{origin}}"
+# `arc claude main/sub` sets the SONNET and HAIKU model and name variables
+# and CLAUDE_CODE_SUBAGENT_MODEL to the second model.
+ANTHROPIC_DEFAULT_HAIKU_MODEL = "cc.anthropic/{{model}}"
+ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION = "Subagent model"
+ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME = "{{model}}"
+ANTHROPIC_DEFAULT_OPUS_MODEL = "cc.anthropic/{{model}}"
+ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION = "Main model"
+ANTHROPIC_DEFAULT_OPUS_MODEL_NAME = "{{model}}"
+ANTHROPIC_DEFAULT_SONNET_MODEL = "cc.anthropic/{{model}}"
+ANTHROPIC_DEFAULT_SONNET_MODEL_DESCRIPTION = "Subagent model"
+ANTHROPIC_DEFAULT_SONNET_MODEL_NAME = "{{model}}"
+ANTHROPIC_MODEL = "cc.anthropic/{{model}}"
+CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY = "1"
+CLAUDE_CODE_SUBAGENT_MODEL = "cc.anthropic/{{model}}"
+
+CLAUDE_CODE_ATTRIBUTION_HEADER = "0"
+CLAUDE_CODE_AUTO_MODE_SERVER = "0"
+# At high effort, Claude Code requests 32,000 output tokens by default. The
+# matcher refuses that as output_bound_unsupported for an offer with a lower
+# limit. This value also keeps the cap of each request small. An offer
+# registered with a lower limit needs a lower number.
+CLAUDE_CODE_MAX_OUTPUT_TOKENS = "{{output_limit}}"
+
+[cli]
+install = "curl -fsSL https://claude.ai/install.sh | bash"

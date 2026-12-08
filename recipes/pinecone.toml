@@ -1,0 +1,48 @@
+install = '''# Python 3.9 or later
+pip install openai pinecone'''
+
+[[code]]
+content = '''import os
+
+from openai import OpenAI
+from pinecone import Pinecone, ServerlessSpec
+
+MODEL = "text-embedding-3-small"
+openai = OpenAI(
+    base_url="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+)
+pc = Pinecone(api_key=os.environ["PINECONE_API_KEY"])
+
+
+def embed(texts):
+    result = openai.embeddings.create(model=MODEL, input=texts)
+    return [item.embedding for item in result.data]
+
+
+if not pc.has_index("documents"):
+    pc.create_index(
+        name="documents",
+        dimension=1536,
+        metric="cosine",
+        spec=ServerlessSpec(cloud="aws", region="us-east-1"),
+    )
+index = pc.Index("documents")
+
+texts = ["a cat on a bicycle", "a dog in a car"]
+index.upsert(
+    vectors=[
+        {"id": f"doc-{i}", "values": vector, "metadata": {"body": text}}
+        for i, (text, vector) in enumerate(zip(texts, embed(texts)))
+    ]
+)
+
+result = index.query(
+    vector=embed(["an animal on two wheels"])[0],
+    top_k=3,
+    include_metadata=True,
+)
+for match in result.matches:
+    print(f"{match.score:.3f}  {match.metadata['body']}")'''
+label = "Python"
+language = "python"

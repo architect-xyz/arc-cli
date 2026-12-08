@@ -1,0 +1,1476 @@
+install = "npm install -g n8n"
+
+[[code]]
+content = '''{
+  "name": "Architect Inference: send a text request",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Send one text request to Architect Inference\n1. Open **Ask**. Create a **Bearer Auth** credential named `Architect Inference`, and paste your key into **Bearer Token**.\n2. Set a spend limit on the key in the console.\n3. Change the prompt in **Brief**, then run the workflow.\n\n**Reply** holds the answer, with the job id and the charge.",
+        "height": 260,
+        "width": 520
+      },
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "prompt",
+              "value": "Write one sentence about a red bicycle.",
+              "type": "string"
+            },
+            {
+              "name": "model",
+              "value": "{{model}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "{{origin}}/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-title",
+              "value": "Architect Inference n8n workflow"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $json.model, messages: [{ role: 'user', content: $json.prompt }] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "name": "Ask",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Architect Inference"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The exchange refused the request: {{ $json.body.error.code }}: {{ $json.body.error.message }}"
+      },
+      "name": "Stop: refused",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        880,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "reply",
+              "value": "={{ $json.body.choices[0].message.content }}",
+              "type": "string"
+            },
+            {
+              "name": "job_id",
+              "value": "={{ $json.body.exchange.job_id }}",
+              "type": "string"
+            },
+            {
+              "name": "charge_usd",
+              "value": "={{ $json.body.exchange.charge.total_usd }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brief": {
+      "main": [
+        [
+          {
+            "node": "Ask",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask": {
+      "main": [
+        [
+          {
+            "node": "Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answered?": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}'''
+label = "HTTP Request node: text"
+language = "json"
+
+[[code]]
+content = '''{
+  "name": "Architect Inference: send a text request with the OpenAI node",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Send one text request to Architect Inference\n1. Open **Message a model**. Select the **OpenAI** credential named `Architect Inference`, with the base URL of the exchange.\n2. Set a spend limit on the key in the console.\n3. Change the message, then run the workflow.\n\nTo see the job id and the charge, turn off **Simplify Output**.",
+        "height": 260,
+        "width": 520
+      },
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "text",
+        "operation": "response",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "{{model}}"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "Write one sentence about a red bicycle."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "name": "Architect Inference"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}'''
+label = "OpenAI node: text"
+language = "json"
+
+[[code]]
+content = '''{
+  "name": "Architect Inference: buy an image",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Buy one image on Architect Inference\n1. Open **Buy image**. Create a **Bearer Auth** credential named `Architect Inference`, and paste your key into **Bearer Token**.\n2. Set a spend limit on the key in the console.\n3. Change the prompt in **Brief**, then run the workflow.\n\nThe image is the binary `data` of **Receipt**, with the job id and the charge.",
+        "height": 300,
+        "width": 520
+      },
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## A retry buys nothing\n**Key** makes an `Idempotency-Key` from the row id and the brief. A retry or a new run of the same brief gets the first job back, not a second image.\n\nChange `row_id` to buy a new image of the same brief.\n\nA repeat or a refusal stops the workflow with a message. To alert a person, set an error workflow in the workflow settings.",
+        "height": 300,
+        "width": 520
+      },
+      "name": "Retries",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -360
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "row_id",
+              "value": "brief-1",
+              "type": "string"
+            },
+            {
+              "name": "prompt",
+              "value": "A red bicycle leaning on a brick wall",
+              "type": "string"
+            },
+            {
+              "name": "model",
+              "value": "{{model}}",
+              "type": "string"
+            },
+            {
+              "name": "size",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "value": "={{ [$json.row_id, $json.prompt, $json.model, $json.size].join('|') }}",
+        "dataPropertyName": "key"
+      },
+      "name": "Key",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "{{origin}}/v1/images/generations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            },
+            {
+              "name": "x-architect-cap-usd",
+              "value": "{{cap_usd:0.50}}"
+            },
+            {
+              "name": "x-title",
+              "value": "Architect Inference n8n workflow"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({ model: $json.model, prompt: $json.prompt, n: 1 }, $json.size ? { size: $json.size } : {})) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "name": "Buy image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Architect Inference"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Bought?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body.object }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "chat.completion.reference"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Repeat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=This brief was bought before, as job {{ $json.body.exchange.job_id }}. The exchange does not keep images, so this run has no file. Change row_id in Brief to buy a new image."
+      },
+      "name": "Stop: already bought",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The exchange refused the request: {{ $json.body.error.code }}: {{ $json.body.error.message }}"
+      },
+      "name": "Stop: refused",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body.data[0].b64_json }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Bytes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "body.data[0].b64_json",
+        "options": {
+          "mimeType": "={{ $json.body.data[0].mime_type }}"
+        }
+      },
+      "name": "To file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.data[0].url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "name": "Download",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "job_id",
+              "value": "={{ $('Buy image').item.json.body.exchange.job_id }}",
+              "type": "string"
+            },
+            {
+              "name": "charge_usd",
+              "value": "={{ $('Buy image').item.json.body.exchange.charge.total_usd }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "include": "except",
+        "excludeFields": "body, headers, statusCode, statusMessage",
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "name": "Receipt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1760,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brief": {
+      "main": [
+        [
+          {
+            "node": "Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Key": {
+      "main": [
+        [
+          {
+            "node": "Buy image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buy image": {
+      "main": [
+        [
+          {
+            "node": "Bought?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bought?": {
+      "main": [
+        [
+          {
+            "node": "Repeat?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repeat?": {
+      "main": [
+        [
+          {
+            "node": "Stop: already bought",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bytes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bytes?": {
+      "main": [
+        [
+          {
+            "node": "To file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To file": {
+      "main": [
+        [
+          {
+            "node": "Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download": {
+      "main": [
+        [
+          {
+            "node": "Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}'''
+label = "HTTP Request node: image"
+language = "json"
+
+[[code]]
+content = '''{
+  "name": "Architect Inference: buy an image with the OpenAI node",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Buy one image on Architect Inference\n1. Open **Generate image**. Select the **OpenAI** credential named `Architect Inference`, with the base URL of the exchange.\n2. Set a spend limit on the key in the console.\n3. Change the prompt in **Generate image**, then run the workflow.\n\nThe image is the binary `data` of **Generate image**. Each run buys a new image. Do not turn on **Retry On Fail**: a retry can buy a second image.",
+        "height": 300,
+        "width": 520
+      },
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "{{model}}"
+        },
+        "prompt": "A red bicycle leaning on a brick wall",
+        "options": {}
+      },
+      "name": "Generate image",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "name": "Architect Inference"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Generate image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}'''
+label = "OpenAI node: image"
+language = "json"
+
+[[code]]
+content = '''{
+  "name": "Architect Inference: buy a video",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Buy one video on Architect Inference\n1. Open **Order video**. Create a **Bearer Auth** credential named `Architect Inference`, and paste your key into **Bearer Token**. Select the same credential in **Status** and **Download**.\n2. Set a spend limit on the key in the console.\n3. Change the prompt in **Brief**, then run the workflow.\n\nThe video is the binary `data` of **Receipt**, with the job id and the charge.",
+        "height": 320,
+        "width": 520
+      },
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Wait for the render\nA render takes from less than a minute to several minutes. If n8n has a public `https` address, as on n8n Cloud, **Order video** sends `$execution.resumeUrl` as `callback_url`. The exchange calls it when the job ends, and **Wait** resumes at once. Otherwise **Wait** resumes after 20 seconds, and **Status** reads the job again.\n\n**Key** makes an `Idempotency-Key` from the row id and the brief, so a retry buys nothing. Change `row_id` to buy a new video of the same brief.",
+        "height": 320,
+        "width": 520
+      },
+      "name": "Waiting",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -380
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "row_id",
+              "value": "brief-1",
+              "type": "string"
+            },
+            {
+              "name": "prompt",
+              "value": "A red paper boat on a stream",
+              "type": "string"
+            },
+            {
+              "name": "model",
+              "value": "seedance-1-5-pro",
+              "type": "string"
+            },
+            {
+              "name": "seconds",
+              "value": "5",
+              "type": "string"
+            },
+            {
+              "name": "size",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "value": "={{ [$json.row_id, $json.prompt, $json.model, $json.seconds, $json.size].join('|') }}",
+        "dataPropertyName": "key"
+      },
+      "name": "Key",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "{{origin}}/v1/videos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            },
+            {
+              "name": "x-architect-cap-usd",
+              "value": "1.50"
+            },
+            {
+              "name": "x-title",
+              "value": "Architect Inference n8n workflow"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({ model: $json.model, prompt: $json.prompt }, $json.seconds ? { seconds: $json.seconds } : {}, $json.size ? { size: $json.size } : {}, $execution.resumeUrl.startsWith('https://') ? { callback_url: $execution.resumeUrl } : {})) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "name": "Order video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Architect Inference"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Placed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The exchange refused the request: {{ $json.body.error.code }}: {{ $json.body.error.message }}"
+      },
+      "name": "Stop: refused",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "video_id",
+              "value": "={{ $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "name": "wait_seconds",
+              "value": "={{ $json.body.callback ? 600 : 60 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{origin}}/v1/videos/{{ $('Job').first().json.video_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "name": "Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -40
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Architect Inference"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "in_progress"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Ended?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": "={{ $('Job').first().json.wait_seconds }}",
+        "resumeUnit": "seconds",
+        "options": {}
+      },
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        180
+      ],
+      "webhookId": "architect-video-wait"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "completed"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The render of {{ $json.id }} failed: {{ $json.error.code }}: {{ $json.error.message }}. A failed render costs nothing."
+      },
+      "name": "Stop: render failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{origin}}/v1/videos/{{ $('Job').first().json.video_id }}/content",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "name": "Download",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Architect Inference"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "job_id",
+              "value": "={{ $('Status').last().json.id }}",
+              "type": "string"
+            },
+            {
+              "name": "seconds",
+              "value": "={{ $('Status').last().json.seconds }}",
+              "type": "string"
+            },
+            {
+              "name": "charge_usd",
+              "value": "={{ $('Status').last().json.exchange.charge.total_usd }}",
+              "type": "string"
+            },
+            {
+              "name": "repeat",
+              "value": "={{ $('Order video').first().json.body.object === 'chat.completion.reference' }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {
+          "stripBinary": false
+        },
+        "includeOtherFields": true,
+        "include": "selected",
+        "includeFields": "model"
+      },
+      "name": "Receipt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2200,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brief": {
+      "main": [
+        [
+          {
+            "node": "Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Key": {
+      "main": [
+        [
+          {
+            "node": "Order video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order video": {
+      "main": [
+        [
+          {
+            "node": "Placed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Placed?": {
+      "main": [
+        [
+          {
+            "node": "Job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job": {
+      "main": [
+        [
+          {
+            "node": "Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status": {
+      "main": [
+        [
+          {
+            "node": "Ended?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ended?": {
+      "main": [
+        [
+          {
+            "node": "Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Completed?": {
+      "main": [
+        [
+          {
+            "node": "Download",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: render failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download": {
+      "main": [
+        [
+          {
+            "node": "Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}'''
+label = "HTTP Request node: video"
+language = "json"
+
+[[code]]
+content = '''{
+  "name": "Architect Inference: buy a video with the OpenAI node",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Buy one video on Architect Inference\n1. Open **Generate video**. Select the **OpenAI** credential named `Architect Inference`, with the base URL of the exchange.\n2. Set a spend limit on the key in the console.\n3. Change the prompt in **Generate video**, then run the workflow.\n\nThe video is the binary `data` of **Generate video**. Each run buys a new video. Do not turn on **Retry On Fail**: a retry can buy a second video.",
+        "height": 300,
+        "width": 520
+      },
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "p-video"
+        },
+        "prompt": "A red paper boat on a stream",
+        "seconds": 5,
+        "size": "1280x720",
+        "options": {
+          "waitTime": 1200
+        }
+      },
+      "name": "Generate video",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "name": "Architect Inference"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Generate video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}'''
+label = "OpenAI node: video"
+language = "json"

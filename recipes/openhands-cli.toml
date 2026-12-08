@@ -1,0 +1,43 @@
+configure = '''python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path.home() / ".openhands" / "agent_settings.json"
+settings = json.loads(path.read_text()) if path.exists() else {}
+llm = settings.setdefault("llm", {})
+for config in [llm, (settings.get("condenser") or {}).get("llm")]:
+    if config is None:
+        continue
+    config.update({
+        "model": "openai/{{model}}",
+        "base_url": "{{origin}}/v1",
+        "api_key": "env-overrides-key",
+        "max_output_tokens": {{output_limit}},
+        "native_tool_calling": True,
+        "reasoning_effort": None,
+    })
+    headers = config.get("extra_headers") or {}
+    headers.update({
+        "X-Title": "OpenHands CLI",
+        "x-architect-cap-usd": "1.00",
+    })
+    config["extra_headers"] = headers
+    body = config.get("litellm_extra_body") or {}
+    exchange = body.get("exchange") or {}
+    exchange.pop("cap_usd", None)
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(settings, indent=2) + "\n")
+PY'''
+install = '''# Python 3.12; use a separate environment for the CLI.
+python3.12 -m venv .venv-openhands
+source .venv-openhands/bin/activate
+pip install openhands'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+LLM_API_KEY = "$ARCHITECT_API_KEY"
+LLM_BASE_URL = "{{origin}}/v1"
+LLM_MODEL = "openai/{{model}}"
+
+[cli]
+install = "uv tool install openhands --python 3.12"

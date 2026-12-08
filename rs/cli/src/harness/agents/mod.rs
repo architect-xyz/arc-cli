@@ -1,0 +1,16 @@
+pub mod claude;
+pub(super) mod cline;
+pub(super) mod codex;
+pub(super) mod copilot;
+pub(super) mod crush;
+pub(super) mod dsh;
+pub(super) mod factory_droid;
+pub(super) mod freehand;
+pub(super) mod goose;
+pub(super) mod grok_build;
+pub(super) mod hermes;
+pub(super) mod omp;
+pub(super) mod openclaw;
+pub mod opencode;
+pub(super) mod openhands;
+pub(super) mod pi;

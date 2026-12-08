@@ -1,0 +1,11 @@
+install = "npm install -g @github/copilot"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+COPILOT_MODEL = "{{model}}"
+COPILOT_PROVIDER_API_KEY = "$ARCHITECT_API_KEY"
+COPILOT_PROVIDER_BASE_URL = "{{origin}}/v1"
+# Copilot sends the OpenAI SDK's user agent, so the title labels the client.
+COPILOT_PROVIDER_HEADERS = "X-Title: GitHub Copilot CLI\\nx-architect-cap-usd: 1.00"
+# Without it, Copilot sends no max_tokens and each hold covers the model's full output limit.
+COPILOT_PROVIDER_MAX_OUTPUT_TOKENS = "{{output_limit}}"

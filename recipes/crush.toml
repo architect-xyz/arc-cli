@@ -1,0 +1,18 @@
+configure = '''touch ~/.config/crush/crushrc
+grep -qxF 'source ~/.config/crush/architect.sh' ~/.config/crush/crushrc || echo 'source ~/.config/crush/architect.sh' >> ~/.config/crush/crushrc'''
+install = "npm install -g @charmland/crush"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[files]]
+content = '''provider add architect --name 'Architect Inference' --type openai-compat \
+  --base-url '{{origin}}/v1' \
+  --api-key "$ARCHITECT_API_KEY" \
+  --extra-header 'X-Title' 'Crush' \
+  --extra-header 'x-architect-cap-usd' '1.00'
+model add 'architect/{{model}}' --name '{{model}}' --context-window {{context_limit}} --default-max-tokens {{output_limit}}
+model large 'architect/{{model}}'
+model small 'architect/{{model}}'
+'''
+path = "~/.config/crush/architect.sh"

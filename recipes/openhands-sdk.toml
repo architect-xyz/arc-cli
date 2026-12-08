@@ -1,0 +1,43 @@
+install = '''# Python 3.12 or later
+pip install openhands-sdk openhands-tools'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[code]]
+content = '''import os
+from pathlib import Path
+
+from openhands.sdk import Agent, Conversation, LLM, Tool
+from openhands.tools.file_editor import FileEditorTool
+from openhands.tools.terminal import TerminalTool
+
+
+def create_agent() -> Agent:
+    return Agent(
+        llm=LLM(
+            model="openai/{{model}}",
+            base_url="{{origin}}/v1",
+            api_key=os.environ["ARCHITECT_API_KEY"],
+            extra_headers={"X-Title": "OpenHands SDK", "x-architect-cap-usd": "{{cap_usd:1.00}}"},
+            max_output_tokens={{output_limit}},
+            native_tool_calling=True,
+            reasoning_effort=None,
+        ),
+        tools=[Tool(name=TerminalTool.name), Tool(name=FileEditorTool.name)],
+    )
+
+
+def main() -> None:
+    conversation = Conversation(agent=create_agent(), workspace=str(Path.cwd()))
+    try:
+        conversation.send_message("List the files here.")
+        conversation.run()
+    finally:
+        conversation.close()
+
+
+if __name__ == "__main__":
+    main()'''
+label = "Python"
+language = "python"

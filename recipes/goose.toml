@@ -1,0 +1,28 @@
+install = '''curl -fsSL https://github.com/aaif-goose/goose/releases/download/v1.53.0/download_cli.sh | GOOSE_VERSION=1.53.0 CONFIGURE=false bash
+export PATH="$HOME/.local/bin:$PATH"'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[files]]
+content = '''{
+  "name": "custom_architect",
+  "engine": "openai",
+  "display_name": "Architect Inference",
+  "api_key_env": "ARCHITECT_API_KEY",
+  "base_url": "{{origin}}/v1/chat/completions",
+  "models": [
+    {
+      "name": "{{model}}",
+      "context_limit": {{context_limit}}
+    }
+  ],
+  "headers": {
+    "X-Title": "Goose",
+    "x-architect-cap-usd": "1.00"
+  },
+  "supports_streaming": true,
+  "requires_auth": true,
+  "dynamic_models": true
+}'''
+path = "~/.config/goose/custom_providers/custom_architect.json"

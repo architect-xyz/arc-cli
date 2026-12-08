@@ -1,0 +1,68 @@
+install = '''# Python 3.10 or later
+pip install openai-agents
+
+# TypeScript, Node 22 or later
+npm install @openai/agents openai zod'''
+
+[[code]]
+content = '''import asyncio
+import os
+
+from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
+from openai import AsyncOpenAI
+
+
+def create_agent() -> Agent:
+    client = AsyncOpenAI(
+        base_url="{{origin}}/v1",
+        api_key=os.environ["ARCHITECT_API_KEY"],
+    )
+    return Agent(
+        name="Assistant",
+        model=OpenAIResponsesModel(model="{{model}}", openai_client=client),
+        model_settings=ModelSettings(
+            max_tokens=1024,
+            store=False,
+            extra_body={"exchange": {"cap_usd": {{cap_usd:0.50}}}},
+        ),
+    )
+
+
+async def main() -> None:
+    result = await Runner.run(
+        create_agent(),
+        "Say hello.",
+        run_config=RunConfig(tracing_disabled=True),
+    )
+    print(result.final_output)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())'''
+label = "Python"
+language = "python"
+
+[[code]]
+content = '''import { Agent, OpenAIResponsesModel, Runner } from '@openai/agents'
+import OpenAI from 'openai'
+
+const client = new OpenAI({
+  baseURL: '{{origin}}/v1',
+  apiKey: process.env.ARCHITECT_API_KEY,
+})
+
+const agent = new Agent({
+  name: 'Assistant',
+  model: new OpenAIResponsesModel(client, '{{model}}'),
+  modelSettings: {
+    maxTokens: 1024,
+    store: false,
+    providerData: { extra_body: { exchange: { cap_usd: {{cap_usd:0.50}} } } },
+  },
+})
+
+const runner = new Runner({ tracingDisabled: true })
+const result = await runner.run(agent, 'Say hello.')
+console.log(result.finalOutput)'''
+label = "TypeScript"
+language = "typescript"

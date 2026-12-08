@@ -1,0 +1,24 @@
+configure = '''export ARCHITECT_API_KEY=$ARCHITECT_API_KEY
+mkdir -p ~/.pi/agent && touch ~/.pi/agent/models.json
+curl -fsSL "{{origin}}/v1/models?kind=text" -H "Authorization: Bearer $ARCHITECT_API_KEY" | jq --slurpfile cur ~/.pi/agent/models.json '
+  .data as $book | ($cur[0] // {}) | .providers.architect = {
+    baseUrl: "{{origin}}/v1",
+    api: "openai-completions",
+    apiKey: "$ARCHITECT_API_KEY",
+    headers: { "x-architect-cap-usd": "1.00" },
+    models: [$book[] | (.supported_parameters // []) as $p | {
+      id,
+      contextWindow: (.max_input_tokens // 128000),
+      maxTokens: (.max_tokens // 16384),
+      reasoning: ($p | index("reasoning.effort") != null),
+      input: (if ($p | index("input.image")) then ["text", "image"] else ["text"] end)
+    }]
+  }' > ~/.pi/agent/models.json.new && mv ~/.pi/agent/models.json.new ~/.pi/agent/models.json'''
+install = '''# installer
+curl -fsSL https://pi.dev/install.sh | sh
+
+# or with npm
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent'''
+
+[cli]
+install = "curl -fsSL https://pi.dev/install.sh | sh"

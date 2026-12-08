@@ -1,0 +1,60 @@
+install = '''# Python 3.10 or later, and Node.js for the example server
+pip install mcp openai'''
+
+[[code]]
+content = '''import asyncio
+import json
+import os
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from openai import AsyncOpenAI
+
+client = AsyncOpenAI(
+    base_url="{{origin}}/v1",
+    api_key=os.environ["ARCHITECT_API_KEY"],
+    default_headers={"X-Title": "MCP", "x-architect-cap-usd": "{{cap_usd:0.05}}"},
+)
+server = StdioServerParameters(
+    command="npx",
+    args=["-y", "@modelcontextprotocol/server-filesystem@1.0.0", os.getcwd()],
+)
+
+
+def to_openai_tool(tool):
+    return {
+        "type": "function",
+        "function": {
+            "name": tool.name,
+            "description": tool.description or "",
+            "parameters": tool.input_schema,
+        },
+    }
+
+
+async def main(question):
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            tools = [to_openai_tool(t) for t in (await session.list_tools()).tools]
+            messages = [{"role": "user", "content": question}]
+            for _ in range(8):
+                response = await client.chat.completions.create(
+                    model="{{model}}", messages=messages, tools=tools
+                )
+                reply = response.choices[0].message
+                messages.append(reply.model_dump(exclude_none=True))
+                if not reply.tool_calls:
+                    print(reply.content)
+                    return
+                for call in reply.tool_calls:
+                    result = await session.call_tool(
+                        call.function.name, json.loads(call.function.arguments)
+                    )
+                    text = "\n".join(p.text for p in result.content if p.type == "text")
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
+
+
+asyncio.run(main("List the files in this directory."))'''
+label = "Python"
+language = "python"
