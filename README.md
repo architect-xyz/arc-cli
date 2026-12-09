@@ -1,13 +1,27 @@
-# Arc CLI
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <img alt="Architect" src="docs/assets/banner-light.svg" width="640">
+  </picture>
+</p>
 
-[![CI](https://github.com/architect-xyz/arc-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/architect-xyz/arc-cli/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+<h1 align="center">Arc CLI</h1>
 
-`arc` runs the coding agent that you already use on
-[Architect Inference](https://inference.ai.exchange), an auction exchange for
-LLM inference. Providers post standing offers. The exchange ranks the eligible
-offers for each request, fixes a price cap before the first token, and charges
-for the tokens that the request used.
+<p align="center">
+  Run the coding agent that you already use on
+  <a href="https://inference.ai.exchange">Architect Inference</a>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/architect-xyz/arc-cli/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/architect-xyz/arc-cli/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey">
+</p>
+
+Architect Inference is an auction exchange for LLM inference. Providers post
+standing offers. The exchange ranks the eligible offers for each request, fixes
+a price cap before the first token, and charges for the tokens that the request
+used.
 
 - **One command for each agent.** `arc claude`, `arc codex`, `arc opencode` and
   more. `arc` sets the base URL, the key and the model for that process only.
@@ -25,28 +39,79 @@ macOS and Linux, Intel and Arm:
 curl -fsSL https://inference.ai.exchange/cli/install.sh | bash
 ```
 
-`arc update` installs the newest version.
+The installer checks the checksum of the download and puts `arc` in
+`~/.local/bin`. `arc update` installs the newest version.
 
 ## Quick start
 
 ```bash
-arc login     # sign in with the browser
+arc login     # sign in with the browser, and get a key for this computer
 arc claude    # start Claude Code on the exchange
 arc           # open the menu
 ```
 
-Run `arc tools` to list every agent, app and library that `arc` can set up, and
-`arc --help` for every command.
+## Supported tools
+
+`arc` starts these coding agents:
+
+| Agent              | Command         | Agent         | Command          |
+| ------------------ | --------------- | ------------- | ---------------- |
+| Claude Code        | `arc claude`    | Goose         | `arc goose`      |
+| Codex              | `arc codex`     | Crush         | `arc crush`      |
+| OpenCode           | `arc opencode`  | Factory Droid | `arc droid`      |
+| GitHub Copilot CLI | `arc copilot`   | FreeHand      | `arc freehand`   |
+| Grok Build         | `arc grok`      | OpenHands CLI | `arc openhands`  |
+| DeepSeek Harness   | `arc dsh`       | Hermes Agent  | `arc hermes`     |
+| Pi                 | `arc pi`        | OpenClaw      | `arc openclaw`   |
+| Oh My Pi           | `arc omp`       | Cline         | `arc cline`      |
+
+- **Apps.** `arc connect <tool>` shows the values to paste into Cursor, Roo
+  Code, Kilo Code, Open WebUI, Cherry Studio, n8n, ComfyUI and others.
+- **Desktop apps.** `arc desktop <app>` writes the settings of Codex, Claude
+  Desktop, Conductor, OpenCode, Zed or Herdr. See
+  [Desktop apps](docs/guide.md#desktop-apps).
+- **Libraries.** `arc exec -- <command>` runs your program with
+  `OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL` and the keys set. It suits the OpenAI,
+  Anthropic and Vercel AI SDKs, LangChain, LiteLLM, LlamaIndex and others.
+
+`arc tools` lists all of them.
+
+## Everyday commands
+
+```bash
+arc claude opus/auto           # choose the main model and the subagent model
+arc codex --cap 0.50           # at most 0.50 USD for each request
+arc claude --worktree          # work in a new git worktree
+arc model                      # list and pick models
+arc workspace balance          # money left
+arc job                        # read the receipt of a request
+arc doctor                     # the settings in use, and what is wrong
+```
+
+`arc <command> --help` gives every flag. The [guide](docs/guide.md#commands)
+lists every command.
+
+## Keys and privacy
+
+- A coding agent gets the key in its environment. `arc` keeps its settings in a
+  file that only you can read. Some desktop apps need the key in a file of their
+  own: see [Desktop apps](docs/guide.md#desktop-apps).
+- `arc` sends an anonymous usage event when a command ends. It never sends a
+  prompt, an argument, a file path or a key. `arc telemetry off` turns it off.
+- `arc record` keeps your prompts on your computer, and only after you give
+  consent. It uploads only what you review and publish.
+
+The details are in [Keys and privacy](docs/guide.md#keys-and-privacy).
 
 ## Documentation
 
-| Document                                     | Content                                                       |
-| -------------------------------------------- | ------------------------------------------------------------- |
-| [Guide](docs/guide.md)                       | Commands, the menu, desktop apps, settings, keys and privacy. |
-| [Architecture](docs/architecture.md)         | Source layout and vocabulary.                                 |
-| [Recipes](recipes/README.md)                 | The format of the tool setups.                                |
-| [Changelog](CHANGELOG.md)                    | Changes in each release.                                      |
-| [`AGENTS.md`](AGENTS.md)                     | Rules for coding agents that change this repository.          |
+| Document                             | Content                                                       |
+| ------------------------------------ | ------------------------------------------------------------- |
+| [Guide](docs/guide.md)               | Commands, the menu, desktop apps, settings, keys and privacy. |
+| [Architecture](docs/architecture.md) | Source layout and vocabulary.                                 |
+| [Recipes](recipes/README.md)         | The format of the tool setups.                                |
+| [Changelog](CHANGELOG.md)            | Changes in each release.                                      |
+| [`AGENTS.md`](AGENTS.md)             | Rules for coding agents that change this repository.          |
 
 ## Build from source
 

@@ -1,0 +1,10 @@
+name: Feature or new tool
+description: Ask for a change, or for a tool that `arc` does not set up
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What you want to do
+      description: For a new tool, add a link to its documentation.
+    validations:
+      required: true

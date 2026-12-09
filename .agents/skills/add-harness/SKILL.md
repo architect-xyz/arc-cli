@@ -31,6 +31,7 @@ write a file of the user. The guide must not hold the key.
 
 1. Add `recipes/<id>.toml`. Name the package in `install`, and no release.
 2. Add the file to `FILES` in `src/harness/recipes.rs`.
+3. Add the tool to "Supported tools" in `README.md`.
 
 ## 3. Tests
 
