@@ -1,0 +1,24 @@
+name: Bug
+description: Report a command that does the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not paste an API key or a token. Report a security problem as SECURITY.md says.
+  - type: textarea
+    attributes:
+      label: What happened
+      description: The command that you ran, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: The output of `arc --version`, and your operating system.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Output of `arc doctor`
+      description: Read it before you paste it, and remove what you do not want to publish.
+      render: text

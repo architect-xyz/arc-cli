@@ -187,7 +187,7 @@ from the prefix `LIQUID_` to `INFERENCE_`. The old names still work, and
 | `ARCHITECT_API_KEY`      | The key that coding agents spend with.                        |
 | `ARCHITECT_BASE_URL`     | The router. The default is the production exchange.           |
 | `INFERENCE_ACCOUNT_URL`  | The account gateway, when it is not `gateway.<domain>`.       |
-| `LIQUID_APP_URL`      | The web application, when it is not the domain of the router. |
+| `INFERENCE_APP_URL`      | The web application, when it is not the domain of the router. |
 | `INFERENCE_CLI_CONFIG`   | The path of the config file. `INFERENCE_CONFIG` still works and prints a note, because the server programs use that name for their own `inference.toml`. |
 | `INFERENCE_UI`           | `tui` or `classic`.                                           |
 | `INFERENCE_NO_ANIMATION` | Set it to skip the wave of the banner.                        |
