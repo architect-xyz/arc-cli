@@ -34,7 +34,3 @@ them. `$ARCHITECT_API_KEY` is the reference to the key. Never write a real key.
 | `{{env_python}}`, `{{env_typescript}}` | One line for each variable of `[env.vars]`, with the indent of the token. |
 
 A token with no value and no default is an error.
-
-`code.golden.json` holds every sample as the guide renders it for the model `m`
-at `https://x.test`. The web site compares its output with this file. If you
-change a sample, tell the reviewer.
