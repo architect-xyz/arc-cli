@@ -1,0 +1,34 @@
+install = "npm install -g @kilocode/cli"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+KILO_CONFIG = "$HOME/.arc/kilo/kilo.json"
+
+[[files]]
+content = '''{
+  "provider": {
+    "architect": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Architect Inference",
+      "options": {
+        "baseURL": "{{origin}}/v1",
+        "apiKey": "{env:ARCHITECT_API_KEY}",
+        "headers": {
+          "x-architect-cap-usd": "{{cap_usd:1.00}}"
+        }
+      },
+      "models": {
+        "{{model}}": {
+          "name": "{{model}}",
+          "limit": { "context": {{context_limit}}, "output": {{output_limit}} }
+        }
+      }
+    }
+  },
+  "model": "architect/{{model}}",
+  "enabled_providers": ["architect"],
+  "autoupdate": false,
+  "share": "disabled"
+}
+'''
+path = "~/.arc/kilo/kilo.json"
