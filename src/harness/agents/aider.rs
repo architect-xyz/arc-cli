@@ -71,6 +71,7 @@ fn plan(launch: &Launch<'_>) -> Plan {
         format!("{home}/{PLAN_SETTINGS_PATH}"),
         "--no-analytics".into(),
         "--no-check-update".into(),
+        "--no-show-release-notes".into(),
         "--no-show-model-warnings".into(),
     ];
     plan.files.push(ConfigFile {
@@ -91,7 +92,7 @@ fn guide(launch: &Launch<'_>) -> Guide {
             "Run",
             "bash",
             format!(
-                "export OPENAI_API_BASE={}\nexport OPENAI_API_KEY=${KEY_VAR}\naider --model openai/{} \\\n  --model-settings-file ~/.arc/aider/model-settings.yml",
+                "export OPENAI_API_BASE={}\nexport OPENAI_API_KEY=${KEY_VAR}\naider --model openai/{} \\\n  --model-settings-file ~/.arc/aider/model-settings.yml \\\n  --no-show-release-notes",
                 launch.v1(),
                 launch.model
             ),
