@@ -275,6 +275,7 @@ pub fn all() -> &'static [&'static Tool] {
         &agents::qwen_code::TOOL,
         &agents::mistral_vibe::TOOL,
         &agents::kilo::TOOL,
+        &agents::kimi_cli::TOOL,
         &apps::openwebui::TOOL,
         &apps::cherry::TOOL,
         &apps::rikkahub::TOOL,

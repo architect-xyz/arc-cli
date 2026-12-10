@@ -46,6 +46,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../recipes/hermes-agent.toml"),
     ),
     ("kilo", include_str!("../../recipes/kilo.toml")),
+    ("kimi-cli", include_str!("../../recipes/kimi-cli.toml")),
     ("langchain", include_str!("../../recipes/langchain.toml")),
     ("litellm", include_str!("../../recipes/litellm.toml")),
     ("llamaindex", include_str!("../../recipes/llamaindex.toml")),
