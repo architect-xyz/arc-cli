@@ -100,6 +100,7 @@ fn a_resume_option_reaches_each_tool_that_has_one() {
         ("freehand", "freehand", vec!["--continue"]),
         ("qwen-code", "qwen", vec!["--continue"]),
         ("mistral-vibe", "vibe", vec!["--continue"]),
+        ("kilo", "kilo", vec!["--continue"]),
     ] {
         let world = World::new();
         world.fake_tool(program);

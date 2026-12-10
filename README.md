@@ -65,9 +65,10 @@ arc           # open the menu
 | Pi                 | `arc pi`        | OpenClaw      | `arc openclaw`   |
 | Oh My Pi           | `arc omp`       | Cline         | `arc cline`      |
 | Qwen Code          | `arc qwen-code` | Mistral Vibe  | `arc mistral-vibe` |
+| Kilo Code          | `arc kilo`      |               |                  |
 
 - **Apps.** `arc connect <tool>` shows the values to paste into Cursor, Roo
-  Code, Kilo Code, Open WebUI, Cherry Studio, n8n, ComfyUI and others.
+  Code, Open WebUI, Cherry Studio, n8n, ComfyUI and others.
 - **Desktop apps.** `arc desktop <app>` writes the settings of Codex, Claude
   Desktop, Conductor, OpenCode, Zed or Herdr. See
   [Desktop apps](docs/guide.md#desktop-apps).

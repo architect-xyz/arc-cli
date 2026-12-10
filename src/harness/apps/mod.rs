@@ -1,7 +1,6 @@
 pub(super) mod cherry;
 pub(super) mod comfyui;
 pub(super) mod cursor;
-pub(super) mod kilo;
 pub(super) mod n8n;
 pub(super) mod openwebui;
 pub(super) mod ragflow;
