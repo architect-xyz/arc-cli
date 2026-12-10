@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 const FILES: &[(&str, &str)] = &[
+    ("aider", include_str!("../../recipes/aider.toml")),
     (
         "anthropic-sdk",
         include_str!("../../recipes/anthropic-sdk.toml"),
