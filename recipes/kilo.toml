@@ -6,7 +6,6 @@ KILO_CONFIG = "$HOME/.arc/kilo/kilo.json"
 
 [[files]]
 content = '''{
-  "$schema": "https://app.kilo.ai/config.json",
   "provider": {
     "architect": {
       "npm": "@ai-sdk/openai-compatible",
