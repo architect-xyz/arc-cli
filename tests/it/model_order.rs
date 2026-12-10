@@ -152,6 +152,7 @@ fn no_other_tool_reads_the_model_settings_of_claude_code() {
         ("qwen-code", "qwen"),
         ("mistral-vibe", "vibe"),
         ("kilo", "kilo"),
+        ("kimi-cli", "kimi"),
         ("openhands-cli", "openhands"),
         ("hermes-agent", "hermes"),
         ("openclaw", "openclaw"),

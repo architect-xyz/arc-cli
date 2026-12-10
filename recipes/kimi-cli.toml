@@ -1,0 +1,24 @@
+install = "npm install -g @moonshot-ai/kimi-code"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+KIMI_CODE_HOME = "$HOME/.arc/kimi-cli"
+KIMI_DISABLE_TELEMETRY = "1"
+
+[[files]]
+content = '''default_model = "{{model}}"
+telemetry = false
+
+[providers.architect]
+type = "openai"
+base_url = "{{origin}}/v1"
+api_key_env = "ARCHITECT_API_KEY"
+custom_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}" }
+
+[models."{{model}}"]
+provider = "architect"
+model = "{{model}}"
+max_context_size = {{context_limit}}
+max_output_size = {{output_limit}}
+'''
+path = "~/.arc/kimi-cli/config.toml"
