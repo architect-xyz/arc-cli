@@ -9,6 +9,7 @@ pub(super) mod freehand;
 pub(super) mod goose;
 pub(super) mod grok_build;
 pub(super) mod hermes;
+pub(super) mod mistral_vibe;
 pub(super) mod omp;
 pub(super) mod openclaw;
 pub mod opencode;

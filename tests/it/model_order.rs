@@ -150,6 +150,7 @@ fn no_other_tool_reads_the_model_settings_of_claude_code() {
         ("factory-droid", "droid"),
         ("freehand", "freehand"),
         ("qwen-code", "qwen"),
+        ("mistral-vibe", "vibe"),
         ("openhands-cli", "openhands"),
         ("hermes-agent", "hermes"),
         ("openclaw", "openclaw"),

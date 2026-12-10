@@ -1,0 +1,31 @@
+install = "uv tool install --python 3.14 mistral-vibe"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+# Mistral Vibe reads this folder instead of `~/.vibe`, so its own sign-in and settings stay as they are.
+VIBE_HOME = "$HOME/.arc/mistral-vibe"
+
+[[files]]
+content = '''active_model = "{{model}}"
+enable_model_catalog = false
+enable_builtin_models = false
+enable_update_checks = false
+enable_auto_update = false
+enable_telemetry = false
+
+[[providers]]
+name = "architect"
+api_base = "{{origin}}/v1"
+api_key_env_var = "ARCHITECT_API_KEY"
+api_style = "openai"
+backend = "generic"
+extra_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}" }
+
+[models."{{model}}"]
+name = "{{model}}"
+provider = "architect"
+alias = "{{model}}"
+max_context_length = {{context_limit}}
+max_output_tokens = {{output_limit}}
+'''
+path = "~/.arc/mistral-vibe/config.toml"
