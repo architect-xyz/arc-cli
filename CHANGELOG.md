@@ -4,6 +4,18 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.4.0 -- 2026-12-08
+
+### Fixed
+
+- name the right folder and command in user text: the project config is `.arc/config.toml` and the command is `arc`
+- send `architect-*` user agents and read the `architect.` router prefix, as well as `liquid.`
+
+### Changed
+
+- build `arc` with no crate of the exchange, so it can be published on its own
+
+
 ## 5.3.0 -- 2026-12-07
 
 ### Added
