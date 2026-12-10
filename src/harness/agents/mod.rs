@@ -14,3 +14,4 @@ pub(super) mod openclaw;
 pub mod opencode;
 pub(super) mod openhands;
 pub(super) mod pi;
+pub(super) mod qwen_code;

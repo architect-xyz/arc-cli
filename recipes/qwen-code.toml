@@ -1,0 +1,42 @@
+configure = '''(
+  set -eu
+  qwen_dir=~/.qwen
+  mkdir -p "$qwen_dir"
+  touch "$qwen_dir/settings.json"
+  qwen_tmp=$(mktemp "$qwen_dir/settings.json.XXXXXX")
+  trap 'rm -f "$qwen_tmp"' EXIT
+  jq --slurpfile current "$qwen_dir/settings.json" '
+    . as $setup | ($current[0] // {}) |
+    .modelProviders.openai = ((.modelProviders.openai // []) | map(select(.baseUrl != $setup.modelProviders.openai[0].baseUrl)) + $setup.modelProviders.openai) |
+    .security.auth.selectedType = "openai" |
+    .model.name = $setup.model.name
+  ' <<'EOF' > "$qwen_tmp"
+{
+  "security": { "auth": { "selectedType": "openai" } },
+  "model": { "name": "{{model}}" },
+  "modelProviders": {
+    "openai": [
+      {
+        "id": "{{model}}",
+        "name": "{{model}}",
+        "envKey": "ARCHITECT_API_KEY",
+        "baseUrl": "{{origin}}/v1",
+        "generationConfig": {
+          "contextWindowSize": {{context_limit}},
+          "samplingParams": { "max_tokens": {{output_limit}} },
+          "customHeaders": {
+            "X-Title": "Qwen Code",
+            "x-architect-cap-usd": "{{cap_usd:1.00}}"
+          }
+        }
+      }
+    ]
+  }
+}
+EOF
+  mv "$qwen_tmp" "$qwen_dir/settings.json"
+)'''
+install = "npm install -g @qwen-code/qwen-code"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."

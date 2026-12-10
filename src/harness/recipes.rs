@@ -70,6 +70,7 @@ const FILES: &[(&str, &str)] = &[
     ("pi", include_str!("../../recipes/pi.toml")),
     ("pinecone", include_str!("../../recipes/pinecone.toml")),
     ("qdrant", include_str!("../../recipes/qdrant.toml")),
+    ("qwen-code", include_str!("../../recipes/qwen-code.toml")),
     ("vercel-ai", include_str!("../../recipes/vercel-ai.toml")),
     ("zcode", include_str!("../../recipes/zcode.toml")),
 ];
