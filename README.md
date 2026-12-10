@@ -64,6 +64,7 @@ arc           # open the menu
 | DeepSeek Harness   | `arc dsh`       | Hermes Agent  | `arc hermes`     |
 | Pi                 | `arc pi`        | OpenClaw      | `arc openclaw`   |
 | Oh My Pi           | `arc omp`       | Cline         | `arc cline`      |
+| Qwen Code          | `arc qwen-code` |               |                  |
 
 - **Apps.** `arc connect <tool>` shows the values to paste into Cursor, Roo
   Code, Kilo Code, Open WebUI, Cherry Studio, n8n, ComfyUI and others.

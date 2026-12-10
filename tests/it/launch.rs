@@ -98,6 +98,7 @@ fn a_resume_option_reaches_each_tool_that_has_one() {
         ("hermes-agent", "hermes", vec!["--continue"]),
         ("goose", "goose", vec!["--resume"]),
         ("freehand", "freehand", vec!["--continue"]),
+        ("qwen-code", "qwen", vec!["--continue"]),
     ] {
         let world = World::new();
         world.fake_tool(program);

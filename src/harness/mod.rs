@@ -273,6 +273,7 @@ pub fn all() -> &'static [&'static Tool] {
         &agents::crush::TOOL,
         &agents::factory_droid::TOOL,
         &agents::freehand::TOOL,
+        &agents::qwen_code::TOOL,
         &apps::openwebui::TOOL,
         &apps::cherry::TOOL,
         &apps::rikkahub::TOOL,
