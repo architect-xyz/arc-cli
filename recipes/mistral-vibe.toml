@@ -1,4 +1,5 @@
-install = "uv tool install --python 3.14 mistral-vibe"
+install = '''# Python 3.12 or newer. Or: uv tool install --python 3.14 mistral-vibe
+pip install mistral-vibe'''
 
 [env.vars]
 ARCHITECT_API_KEY = "sk-architect-..."
@@ -29,3 +30,6 @@ max_context_length = {{context_limit}}
 max_output_tokens = {{output_limit}}
 '''
 path = "~/.arc/mistral-vibe/config.toml"
+
+[cli]
+install = "uv tool install --python 3.14 mistral-vibe"
