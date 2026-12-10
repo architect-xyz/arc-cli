@@ -1,0 +1,25 @@
+install = '''# Python 3.10 to 3.12. Or: uv tool install --python 3.12 aider-chat
+pip install aider-chat'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+OPENAI_API_BASE = "{{origin}}/v1"
+OPENAI_API_KEY = "$ARCHITECT_API_KEY"
+
+[[files]]
+content = '''[
+  {
+    "name": "openai/{{model}}",
+    "extra_params": {
+      "extra_headers": {
+        "X-Title": "Aider",
+        "x-architect-cap-usd": "{{cap_usd:1.00}}"
+      }
+    }
+  }
+]
+'''
+path = "~/.arc/aider/model-settings.yml"
+
+[cli]
+install = "uv tool install --python 3.12 aider-chat"

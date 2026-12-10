@@ -1,3 +1,4 @@
+pub(super) mod aider;
 pub mod claude;
 pub(super) mod cline;
 pub(super) mod codex;
