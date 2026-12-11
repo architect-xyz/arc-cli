@@ -11,7 +11,19 @@ checksum of the download and puts `arc` in `~/.local/bin`. Two settings
 change that: `INFERENCE_INSTALL_DIR` is the directory for the binary, and
 `INFERENCE_CLI_VERSION` is a version to install in place of the newest one.
 
-`arc update` replaces `arc` with the newest version. Other commands check
+You can also install `arc` with Homebrew or cargo:
+
+```bash
+brew install architect-xyz/tap/arc
+cargo install architect-arc --locked
+```
+
+`cargo install` builds from source and needs Rust 1.91 or newer.
+`cargo binstall architect-arc` downloads the release build instead.
+
+`arc update` replaces `arc` with the newest version. It does not change a copy
+that Homebrew or cargo installed. For that copy, it prints the command to run:
+`brew upgrade architect-xyz/tap/arc` or `cargo install architect-arc --locked`. Other commands check
 for a newer version once a day and print one line if there is one. The check
 is off when stderr is not a terminal, `CI` is set or `INFERENCE_NO_UPDATE_CHECK=1`.
 

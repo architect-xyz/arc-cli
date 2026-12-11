@@ -42,6 +42,43 @@ fn releases_url() -> String {
     )
 }
 
+/// A package manager that owns the binary. `arc update` must not replace a
+/// file that the manager tracks, because the manager then reports the old
+/// version and may undo the change.
+#[derive(Debug, PartialEq)]
+enum Manager {
+    Homebrew,
+    Cargo,
+}
+
+impl Manager {
+    /// `exe` is the path with links resolved, so a Homebrew link in `bin`
+    /// shows its folder in the Cellar.
+    fn of(exe: &Path, cargo_home: Option<&Path>) -> Option<Self> {
+        if exe.components().any(|c| c.as_os_str() == "Cellar") {
+            return Some(Self::Homebrew);
+        }
+        let cargo_bin = cargo_home?.join("bin");
+        exe.starts_with(cargo_bin).then_some(Self::Cargo)
+    }
+
+    fn detect(exe: &Path) -> Option<Self> {
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let cargo_home = std::env::var_os("CARGO_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| home.map(|h| h.join(".cargo")))
+            .and_then(|p| fs::canonicalize(p).ok());
+        Self::of(exe, cargo_home.as_deref())
+    }
+
+    fn command(&self) -> &'static str {
+        match self {
+            Self::Homebrew => "brew upgrade architect-xyz/tap/arc",
+            Self::Cargo => "cargo install architect-arc --locked",
+        }
+    }
+}
+
 fn parse(version: &str) -> Result<Version> {
     let version = version.trim();
     Version::parse(version.strip_prefix('v').unwrap_or(version))
@@ -74,6 +111,10 @@ pub async fn run() -> Result<()> {
         .await?;
     drop(spinner);
     let (current, latest) = (parse(CURRENT)?, parse(&release.version)?);
+    let exe = std::env::current_exe()
+        .and_then(fs::canonicalize)
+        .context("cannot find the path of arc")?;
+    let manager = Manager::detect(&exe);
     if latest <= current {
         println!(
             "  {} arc {} is up to date\n",
@@ -82,14 +123,21 @@ pub async fn run() -> Result<()> {
         );
         return Ok(());
     }
+    if let Some(manager) = manager {
+        bail!(
+            "arc {latest} is available, but {} installed this copy. Run this command instead:\n  {}",
+            match manager {
+                Manager::Homebrew => "Homebrew",
+                Manager::Cargo => "cargo",
+            },
+            manager.command()
+        );
+    }
     let asset = release.assets.get(TARGET).with_context(|| {
         format!(
             "arc has no build for {TARGET}. See {origin}/install.sh for the systems it supports."
         )
     })?;
-    let exe = std::env::current_exe()
-        .and_then(fs::canonicalize)
-        .context("cannot find the path of arc")?;
     let spinner = Spinner::start(format!("downloading arc {latest}"));
     let archive = get(&http, &format!("{origin}/{}", asset.path))
         .await?
@@ -239,9 +287,14 @@ impl Notice {
             }
         }
         if let Some(latest) = latest.filter(|latest| newer(CURRENT, latest)) {
+            let command = std::env::current_exe()
+                .and_then(fs::canonicalize)
+                .ok()
+                .and_then(|exe| Manager::detect(&exe))
+                .map_or("arc update", |m| m.command());
             eprintln!(
                 "{}",
-                style(format!("arc {latest} is available: run `arc update`")).yellow()
+                style(format!("arc {latest} is available: run `{command}`")).yellow()
             );
         }
     }
@@ -302,6 +355,27 @@ mod tests {
             &parse("1.14.0").unwrap(),
         );
         assert_eq!(notes, ["1.14.0", "1.13.0"]);
+    }
+
+    #[test]
+    fn a_package_manager_owns_its_binary() {
+        let cargo = Path::new("/home/a/.cargo");
+        for (exe, expected) in [
+            (
+                "/opt/homebrew/Cellar/arc/5.4.0/bin/arc",
+                Some(Manager::Homebrew),
+            ),
+            (
+                "/home/linuxbrew/.linuxbrew/Cellar/arc/5.4.0/bin/arc",
+                Some(Manager::Homebrew),
+            ),
+            ("/home/a/.cargo/bin/arc", Some(Manager::Cargo)),
+            ("/home/a/.local/bin/arc", None),
+            ("/home/a/.cargo-other/bin/arc", None),
+        ] {
+            assert_eq!(Manager::of(Path::new(exe), Some(cargo)), expected, "{exe}");
+        }
+        assert_eq!(Manager::of(Path::new("/home/a/.cargo/bin/arc"), None), None);
     }
 
     fn archive() -> Vec<u8> {

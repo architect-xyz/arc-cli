@@ -98,3 +98,55 @@ jobs:
           gh release create "v${{ needs.check.outputs.version }}" dist/* \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "arc ${{ needs.check.outputs.version }}" --notes-file notes.md
+
+  # Publishes the crate, so that `cargo install architect-arc` and
+  # `cargo binstall architect-arc` find this version. A publish cannot be
+  # undone, so it runs only after the release exists.
+  crate:
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "${CARGO_REGISTRY_TOKEN}" ]; then
+            echo "::error::the secret CARGO_REGISTRY_TOKEN is not set; publish with 'cargo publish --locked' from main"
+            exit 1
+          fi
+          cargo publish --locked
+
+  # Writes Formula/arc.rb in architect-xyz/homebrew-tap from the checksums of
+  # the release, so that `brew install architect-xyz/tap/arc` finds this version.
+  homebrew:
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v${{ needs.check.outputs.version }}" --repo "${{ github.repository }}" \
+            --pattern '*.sha256' --dir dist
+          python3 -I scripts/homebrew_formula.py dist "${{ needs.check.outputs.version }}" > arc.rb
+      - env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "::error::the secret HOMEBREW_TAP_TOKEN is not set; copy arc.rb to Formula/arc.rb in architect-xyz/homebrew-tap"
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/architect-xyz/homebrew-tap.git" tap
+          mkdir -p tap/Formula
+          cp arc.rb tap/Formula/arc.rb
+          cd tap
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "the formula is already at this version"
+            exit 0
+          fi
+          git config user.name "arc release"
+          git config user.email "noreply@github.com"
+          git add Formula/arc.rb
+          git commit -m "Update arc to ${{ needs.check.outputs.version }}"
+          git push origin HEAD:main

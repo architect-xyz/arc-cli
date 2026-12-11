@@ -42,6 +42,23 @@ curl -fsSL https://inference.ai.exchange/cli/install.sh | bash
 The installer checks the checksum of the download and puts `arc` in
 `~/.local/bin`. `arc update` installs the newest version.
 
+Homebrew (macOS and Linux):
+
+```bash
+brew install architect-xyz/tap/arc
+```
+
+Cargo (the crate is `architect-arc`, and it installs the command `arc`):
+
+```bash
+cargo install architect-arc --locked     # builds from source; needs Rust 1.91 or newer
+cargo binstall architect-arc             # downloads the release build; needs cargo-binstall
+```
+
+A copy that Homebrew or cargo installed is not changed by `arc update`.
+`arc update` prints the command that updates it: `brew upgrade architect-xyz/tap/arc`
+or `cargo install architect-arc --locked`.
+
 ## Quick start
 
 ```bash

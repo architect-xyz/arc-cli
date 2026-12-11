@@ -4,6 +4,17 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.5.0 -- 2026-12-11
+
+### Added
+
+- install `arc` with Homebrew: `brew install architect-xyz/tap/arc`
+- install `arc` with cargo: `cargo install architect-arc --locked`, or `cargo binstall architect-arc` for the release build
+
+### Changed
+
+- `arc update` does not replace a copy that Homebrew or cargo installed. It prints the command that updates it, and the update notice names the same command
+
 ## 5.4.0 -- 2026-12-08
 
 ### Fixed
