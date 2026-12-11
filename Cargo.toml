@@ -5,11 +5,28 @@ edition = "2024"
 homepage = "https://inference.ai.exchange"
 keywords = ["llm", "cli", "coding-agent", "inference"]
 license = "Apache-2.0"
-name = "arc-cli"
-publish = false
+name = "architect-arc"
 readme = "README.md"
 repository = "https://github.com/architect-xyz/arc-cli"
-version = "5.4.0"
+rust-version = "1.91"
+version = "5.5.0"
+
+# `cargo package` keeps the files that the build and the license need.
+include = [
+  "/build.rs",
+  "/CHANGELOG.md",
+  "/LICENSE",
+  "/README.md",
+  "/recipes",
+  "/src",
+]
+
+# `cargo binstall architect-arc` downloads the build of the release, with no
+# compile. The archive holds `arc` at its top level.
+[package.metadata.binstall]
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+pkg-url = "{ repo }/releases/download/v{ version }/arc-{ version }-{ target }.tar.gz"
 
 # This package is its own workspace, so that a copy inside a larger repository
 # builds with this lock file.
