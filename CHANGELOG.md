@@ -4,6 +4,17 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.5.0 -- 2026-12-12
+
+### Added
+
+- add Qwen Code
+- add Mistral Vibe
+- add Kilo Code
+- add Kimi Code
+- add Aider
+
+
 ## 5.4.0 -- 2026-12-08
 
 ### Fixed
