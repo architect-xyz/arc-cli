@@ -9,7 +9,7 @@ name = "arc-cli"
 publish = false
 readme = "README.md"
 repository = "https://github.com/architect-xyz/arc-cli"
-version = "5.4.0"
+version = "5.5.0"
 
 # This package is its own workspace, so that a copy inside a larger repository
 # builds with this lock file.
