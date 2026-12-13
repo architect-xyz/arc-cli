@@ -112,10 +112,11 @@ mod tests {
         assert_eq!(plan.program, "qwen");
         assert!(plan.args.is_empty());
         assert!(
-            plan.env_value("QWEN_HOME")
+            plan.env
+                .get("QWEN_HOME")
                 .is_some_and(|home| home.ends_with(PLAN_HOME_DIR))
         );
-        assert_eq!(plan.env_value(KEY_VAR), Some("sk-architect-test"));
+        assert_eq!(plan.env.get(KEY_VAR), Some("sk-architect-test"));
         let file = &plan.files[0];
         assert_eq!(file.home_path, format!("{PLAN_HOME_DIR}/settings.json"));
         let config: Value = serde_json::from_str(&file.contents).unwrap();

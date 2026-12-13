@@ -463,12 +463,8 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
         )?),
         _ => None,
     };
-    if let Some(claude_home) = &claude_home {
-        let dir = std::env::current_dir().context("cannot read the current folder")?;
-        let mut files = claude::settings_files(&home, &claude_home.dir, &dir);
-        files.extend(claude_home.settings.clone());
-        claude::refuse_credential_settings(&files)?;
-    }
+    let dir = std::env::current_dir().context("cannot read the current folder")?;
+    refuse_own_keys(tool, claude_home.as_ref(), &home, &dir).await?;
     let key = key_check::checked_key(settings).await?;
     // The agent gets a key for this run alone, when the exchange makes one.
     let session = session::key::mint(settings, key, tool.id).await;
@@ -519,13 +515,8 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
         harness::agents::opencode::keep_server_private(&mut plan, &args).await;
     }
     // Every agent learns where its key works, whatever the tool reads.
-    if !plan
-        .env
-        .iter()
-        .any(|(name, _)| name == harness::BASE_URL_VAR)
-    {
-        plan.env
-            .push((harness::BASE_URL_VAR.to_string(), base_url.clone()));
+    if plan.env.get(harness::BASE_URL_VAR).is_none() {
+        plan.env.set(harness::BASE_URL_VAR, base_url.clone());
     }
     write_files(&plan)?;
     for flag in harness::clashes(&plan, &args) {
@@ -605,12 +596,22 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
     let keep = request.keep.or(settings_worktree.keep).unwrap_or(false);
     let run_dir = worktree.as_ref().map(|worktree| worktree.run_dir());
     let started = session::now_secs();
-    let result = supervise(
-        command(&plan, &args, run_dir.as_deref()),
-        &plan.program,
-        install,
-    )
-    .await;
+    // A worktree can hold the files of another branch.
+    let checked = match run_dir.as_deref() {
+        Some(run_dir) => refuse_own_keys(tool, claude_home.as_ref(), &home, run_dir).await,
+        None => Ok(()),
+    };
+    let result = match checked {
+        Ok(()) => {
+            supervise(
+                command(&plan, &args, run_dir.as_deref()),
+                &plan.program,
+                install,
+            )
+            .await
+        }
+        Err(e) => Err(e),
+    };
     if let Some(session) = session {
         session.revoke().await;
     }
@@ -781,17 +782,33 @@ pub async fn exec(
 
 fn command(plan: &Plan, extra: &[String], dir: Option<&Path>) -> Command {
     let mut command = Command::new(&plan.program);
-    command
-        .args(&plan.args)
-        .args(extra)
-        .envs(plan.env.iter().cloned());
+    command.args(&plan.args).args(extra);
+    plan.env.apply(&mut command);
     if let Some(dir) = dir {
         command.current_dir(dir);
     }
-    for name in &plan.remove_env {
-        command.env_remove(name);
-    }
     command
+}
+
+/// Stops a start in `dir` when a file of the person gives the tool a key or a
+/// router that the plan cannot replace. The tool would send that key to the
+/// exchange.
+async fn refuse_own_keys(
+    tool: &Tool,
+    claude_home: Option<&claude_home::ClaudeHome>,
+    home: &Path,
+    dir: &Path,
+) -> Result<()> {
+    if let Some(claude_home) = claude_home {
+        let mut files = claude::settings_files(home, &claude_home.dir, dir);
+        files.extend(claude_home.settings.clone());
+        claude::refuse_credential_settings(&files)?;
+        claude::refuse_own_key(claude_home, dir, &files).await?;
+    }
+    if tool.id == harness::agents::aider::TOOL.id {
+        harness::agents::aider::refuse_dotenv_keys(home, dir)?;
+    }
+    Ok(())
 }
 
 fn announce(name: &str, model: &str, launch: &Launch<'_>) {

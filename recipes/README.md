@@ -22,6 +22,13 @@ format needs a maintainer to agree.
 The order of the keys in `[env.vars]` is the order of the guide, so do not sort
 them. `$ARCHITECT_API_KEY` is the reference to the key. Never write a real key.
 
+Some clients read their endpoint and more than one credential from the
+environment, and send each credential that they find. `CLIENTS` in
+[`src/harness/clients.rs`](../src/harness/clients.rs) lists them. A recipe that
+sets the endpoint of one gives each of its credential variables a value: the
+key, or `""`. Otherwise the person's own credential reaches the exchange, and
+the build of `arc` fails.
+
 ## Tokens
 
 | Token                                  | Value                                                                     |

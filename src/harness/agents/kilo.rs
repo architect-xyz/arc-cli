@@ -119,8 +119,8 @@ mod tests {
         assert_eq!(plan.program, "kilo");
         assert!(plan.args.is_empty());
         assert!(plan.files.is_empty());
-        assert_eq!(plan.env_value(KEY_VAR), Some("sk-architect-test"));
-        let raw = plan.env_value("KILO_CONFIG_CONTENT").expect("config");
+        assert_eq!(plan.env.get(KEY_VAR), Some("sk-architect-test"));
+        let raw = plan.env.get("KILO_CONFIG_CONTENT").expect("config");
         assert!(!raw.contains("sk-architect-test"));
         let config: Value = serde_json::from_str(raw).unwrap();
         assert_eq!(config["model"].as_str(), Some("architect/m"));

@@ -5,6 +5,10 @@ ARCHITECT_API_KEY = "sk-architect-..."
 COPILOT_MODEL = "{{model}}"
 COPILOT_PROVIDER_API_KEY = "$ARCHITECT_API_KEY"
 COPILOT_PROVIDER_BASE_URL = "{{origin}}/v1"
+# Copilot sends either of these in place of the key. The empty values keep a
+# credential from the shell away from the exchange.
+COPILOT_PROVIDER_API_KEY_COMMAND = ""
+COPILOT_PROVIDER_BEARER_TOKEN = ""
 # Copilot sends the OpenAI SDK's user agent, so the title labels the client.
 COPILOT_PROVIDER_HEADERS = "X-Title: GitHub Copilot CLI\\nx-architect-cap-usd: 1.00"
 # Without it, Copilot sends no max_tokens and each hold covers the model's full output limit.

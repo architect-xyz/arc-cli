@@ -54,6 +54,7 @@ impl World {
                  if [ \"$1\" = --version ]; then echo \"{program} v{version}\"; exit 0; fi\n"
             ) + "\
              printf '%s\\n' \"$@\" > \"$RECORD/args\"\n\
+             env > \"$RECORD/env\"\n\
              printf '%s' \"$OPENCODE_CONFIG_CONTENT\" > \"$RECORD/opencode_config\"\n",
         )
         .unwrap();
@@ -63,12 +64,14 @@ impl World {
 
     /// A tool that keeps what Claude Code reads, runs the shell commands in
     /// `$DURING`, and sends the prompt in `$SEND_PROMPT` to the address it was
-    /// given, as Claude Code would.
+    /// given, as Claude Code would. `claude auth status` prints `$AUTH_STATUS`.
     pub fn fake_claude(&self) {
         let path = self.dir.path().join("bin").join("claude");
         std::fs::write(
             &path,
             "#!/bin/sh\n\
+             case \" $* \" in *' auth status '*) printf '%s' \"$AUTH_STATUS\"; exit 0;; esac\n\
+             env > \"$RECORD/env\"\n\
              printf '%s' \"$ANTHROPIC_CUSTOM_HEADERS\" > \"$RECORD/claude_headers\"\n\
              printf '%s' \"$ANTHROPIC_BASE_URL\" > \"$RECORD/claude_base\"\n\
              printf '%s' \"$ANTHROPIC_AUTH_TOKEN\" > \"$RECORD/claude_token\"\n\
@@ -148,6 +151,14 @@ impl World {
     pub fn home_file(&self, relative: &str) -> String {
         let path: PathBuf = self.home().join(relative);
         std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("no file {}", path.display()))
+    }
+
+    /// The value of `name` in the environment of the tool, or `None` when the
+    /// tool did not get the variable.
+    pub fn tool_env(&self, name: &str) -> Option<String> {
+        self.recorded("env")
+            .lines()
+            .find_map(|line| line.strip_prefix(&format!("{name}=")).map(str::to_string))
     }
 }
 

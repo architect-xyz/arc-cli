@@ -1,11 +1,15 @@
 //! This file holds the setup guide for Claude Code and the plan that starts it.
 pub(in crate::harness) mod agent_sdk;
+mod key_source;
 pub mod order;
 
+use super::super::env::Env;
 use super::super::{
     Caps, Dialect, Guide, Kind, Launch, Plan, Tool, VIA_HEADER, VIA_VALUE, recipes,
 };
+use crate::claude_home::ClaudeHome;
 use anyhow::{Result, bail};
+pub use key_source::refuse_own_key;
 use order::Start;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -59,12 +63,15 @@ const SUBAGENT_VARIABLES: [&str; 5] = [
 /// CLAUDE_CODE_AUTO_MODE_MODEL" to its debug log.
 const AUTO_MODE_VARIABLE: &str = "CLAUDE_CODE_AUTO_MODE_MODEL";
 
-/// Variables in a Claude Code settings file that override the key and the
-/// router of the launch. The launch does not check the workspace of that key.
-const CREDENTIAL_VARIABLES: [&str; 3] = [
+/// Variables in a Claude Code settings file that replace what the launch
+/// sets: the key, the router and the headers. The launch does not check the
+/// workspace of that key. The headers hold the cap, and a header can hold a
+/// key of the person.
+const CREDENTIAL_VARIABLES: [&str; 4] = [
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_CUSTOM_HEADERS",
 ];
 
 /// The settings files that Claude Code can read when it starts in `dir` with
@@ -97,7 +104,7 @@ pub fn refuse_credential_settings(files: &[PathBuf]) -> Result<()> {
             .collect();
         if !set.is_empty() {
             bail!(
-                "{} sets {} for Claude Code, and this replaces the key and router of `arc claude`. \
+                "{} sets {} for Claude Code, and this replaces the key, router or headers of `arc claude`. \
                  Remove {} from its `env`, or start `claude` without `arc`.",
                 path.display(),
                 set.join(", "),
@@ -360,40 +367,30 @@ fn variables(launch: &Launch<'_>, token: &str, via: bool) -> Vec<(String, String
 
 fn plan(launch: &Launch<'_>) -> Plan {
     let mut plan = Plan::new("claude");
-    plan.env = variables(launch, launch.api_key, true);
-    plan.env.push((
-        super::super::BASE_URL_VAR.to_string(),
-        launch.base_url.to_string(),
-    ));
-    // An Anthropic key takes precedence over the token. The login stays.
-    plan.remove_env = vec!["ANTHROPIC_API_KEY".to_string()];
+    plan.env = variables(launch, launch.api_key, true)
+        .into_iter()
+        .collect();
+    plan.env.set(super::super::BASE_URL_VAR, launch.base_url);
     if let Some(home) = launch.claude_home {
-        plan.env.push((
-            "CLAUDE_CONFIG_DIR".to_string(),
-            home.dir.display().to_string(),
-        ));
+        home_env(&mut plan.env, home);
         if let Some(settings) = &home.settings {
             plan.args = vec!["--settings".to_string(), settings.display().to_string()];
         }
     }
     if launch.add_mcp {
-        plan.env
-            .push((MCP_KEY_VARIABLE.to_string(), launch.api_key.to_string()));
+        plan.env.set(MCP_KEY_VARIABLE, launch.api_key);
         plan.args.push("--mcp-config".to_string());
         plan.args.push(mcp_config(launch.base_url).to_string());
     }
     match launch.claude_start {
         Start::Environment => {}
         Start::Flag => {
-            let model = plan.env.iter().find(|(name, _)| name == "ANTHROPIC_MODEL");
-            if let Some((_, model)) = model {
-                plan.args.extend(["--model".to_string(), model.clone()]);
+            if let Some(model) = plan.env.get("ANTHROPIC_MODEL") {
+                let model = model.to_string();
+                plan.args.extend(["--model".to_string(), model]);
             }
         }
-        Start::Restored => {
-            plan.env.retain(|(name, _)| name != "ANTHROPIC_MODEL");
-            plan.remove_env.push("ANTHROPIC_MODEL".to_string());
-        }
+        Start::Restored => plan.env.clear("ANTHROPIC_MODEL"),
     }
     // The rules about the key go at the end of the system prompt. The flag
     // applies to an interactive session as well as to `-p`.
@@ -401,6 +398,14 @@ fn plan(launch: &Launch<'_>) -> Plan {
     plan.args
         .push(super::super::agent_instructions(Some(launch.base_url)));
     plan
+}
+
+/// Points Claude Code at the config directory of `arc claude`. When the
+/// shell sets `CLAUDE_SECURESTORAGE_CONFIG_DIR`, Claude Code reads a stored
+/// login from the directory that it names and not from `dir`.
+fn home_env(env: &mut Env, home: &ClaudeHome) {
+    env.set("CLAUDE_CONFIG_DIR", home.dir.display().to_string());
+    env.clear("CLAUDE_SECURESTORAGE_CONFIG_DIR");
 }
 
 /// The MCP server of the exchange, with the key of the launch. The session
@@ -430,11 +435,7 @@ fn guide(launch: &Launch<'_>) -> Guide {
             .map(|(k, v)| (k, v.into()))
             .collect();
     Guide::default()
-        .snippet(
-            "Shell",
-            "bash",
-            format!("unset ANTHROPIC_API_KEY\n{exports}claude"),
-        )
+        .snippet("Shell", "bash", format!("{exports}claude"))
         .snippet(
             ".claude/settings.local.json",
             "json",
@@ -443,8 +444,15 @@ fn guide(launch: &Launch<'_>) -> Guide {
         )
         .note("The base URL has no /v1: Claude Code adds /v1/messages.")
         .note(
-            "Use ANTHROPIC_AUTH_TOKEN, not ANTHROPIC_API_KEY. Do not sign out: your Anthropic login stays as it is.",
+            "ANTHROPIC_API_KEY stays empty. Claude Code sends it as x-api-key next to the token, so your Anthropic key would reach the exchange.",
         )
+        .note(
+            "Claude Code also sends the key of an apiKeyHelper setting or of an API key login. If `claude auth status` shows an apiKeySource, also run `export CLAUDE_CONFIG_DIR=\"$HOME/.config/arc/claude\"`. That directory has no login and none of your user settings.",
+        )
+        .note(
+            "Do not run `claude auth logout` for this: it also signs out your normal claude. A project .claude/settings.json still applies, so remove an apiKeyHelper from it.",
+        )
+        .note("Do not sign out of a Claude subscription: your Anthropic login stays as it is.")
         .note("Keep a settings file with a key out of version control.")
 }
 
@@ -560,11 +568,11 @@ mod tests {
         };
         let plan = plan(&launch);
         assert_eq!(
-            plan.env_value("ANTHROPIC_MODEL"),
+            plan.env.get("ANTHROPIC_MODEL"),
             Some("cc.anthropic/byok-anthropic/claude-opus-5-5[1m]")
         );
         assert_eq!(
-            plan.env_value("CLAUDE_CODE_SUBAGENT_MODEL"),
+            plan.env.get("CLAUDE_CODE_SUBAGENT_MODEL"),
             Some("cc.anthropic/claude-haiku-5-5")
         );
         assert_eq!(listed("claude-haiku-5-5", &long), "claude-haiku-5-5");
@@ -609,7 +617,7 @@ mod tests {
         let plan = plan(&launch);
         let models: Vec<_> = plan
             .env
-            .iter()
+            .values()
             .filter(|(name, _)| name.ends_with("_MODEL"))
             .map(|(name, value)| format!("{name}={value}"))
             .collect();
@@ -624,16 +632,16 @@ mod tests {
             ]
         );
         assert_eq!(
-            plan.env_value("ANTHROPIC_DEFAULT_OPUS_MODEL_NAME"),
+            plan.env.get("ANTHROPIC_DEFAULT_OPUS_MODEL_NAME"),
             Some("claude-opus-5-5"),
             "the /model picker names the model and not the Opus slot"
         );
         assert_eq!(
-            plan.env_value("ANTHROPIC_DEFAULT_SONNET_MODEL_NAME"),
+            plan.env.get("ANTHROPIC_DEFAULT_SONNET_MODEL_NAME"),
             Some("architect.auto:smartest")
         );
         assert_eq!(
-            plan.env_value("ANTHROPIC_CUSTOM_HEADERS"),
+            plan.env.get("ANTHROPIC_CUSTOM_HEADERS"),
             Some("x-architect-via: arc-cli\nx-architect-cap-usd: 1.00"),
             "Auto with :smartest on the subagent side needs a cap"
         );
@@ -642,22 +650,22 @@ mod tests {
     #[test]
     fn the_auto_mode_model_is_set_only_when_saved_and_a_score_ranking_needs_a_cap() {
         let mut launch = launch("claude-opus-5-5", None);
-        assert_eq!(plan(&launch).env_value(AUTO_MODE_VARIABLE), None);
+        assert_eq!(plan(&launch).env.get(AUTO_MODE_VARIABLE), None);
         let long = ["kimi-k3.1-pro".to_string()];
         launch.long_context = &long;
         launch.auto_mode_model = Some("kimi-k3.1-pro");
         assert_eq!(
-            plan(&launch).env_value(AUTO_MODE_VARIABLE),
+            plan(&launch).env.get(AUTO_MODE_VARIABLE),
             Some("cc.anthropic/kimi-k3.1-pro[1m]")
         );
         launch.auto_mode_model = Some("architect.auto:smartest");
         let plan = plan(&launch);
         assert_eq!(
-            plan.env_value(AUTO_MODE_VARIABLE),
+            plan.env.get(AUTO_MODE_VARIABLE),
             Some("cc.anthropic/architect.auto:smartest")
         );
         assert_eq!(
-            plan.env_value("ANTHROPIC_CUSTOM_HEADERS"),
+            plan.env.get("ANTHROPIC_CUSTOM_HEADERS"),
             Some("x-architect-via: arc-cli\nx-architect-cap-usd: 1.00"),
             ":smartest for the checks alone still needs a cap"
         );
@@ -665,10 +673,9 @@ mod tests {
 
     #[test]
     fn the_config_directory_and_the_shared_settings_reach_claude_code() {
-        use crate::claude_home::ClaudeHome;
         use std::path::PathBuf;
         let mut launch = launch("architect.auto", None);
-        assert_eq!(plan(&launch).env_value("CLAUDE_CONFIG_DIR"), None);
+        assert_eq!(plan(&launch).env.get("CLAUDE_CONFIG_DIR"), None);
         let separate = ClaudeHome {
             dir: PathBuf::from("/h/.config/arc/claude"),
             settings: None,
@@ -677,7 +684,7 @@ mod tests {
         launch.claude_home = Some(&separate);
         let plan_separate = plan(&launch);
         assert_eq!(
-            plan_separate.env_value("CLAUDE_CONFIG_DIR"),
+            plan_separate.env.get("CLAUDE_CONFIG_DIR"),
             Some("/h/.config/arc/claude")
         );
         assert_eq!(plan_separate.args[0], "--append-system-prompt");
@@ -699,7 +706,7 @@ mod tests {
         assert_eq!(plan(&launch).args[0], "--append-system-prompt");
         launch.add_mcp = true;
         let plan = plan(&launch);
-        assert_eq!(plan.env_value("INFERENCE_MCP_KEY"), Some("k"));
+        assert_eq!(plan.env.get("INFERENCE_MCP_KEY"), Some("k"));
         assert_eq!(plan.args[0], "--mcp-config");
         let config: serde_json::Value = serde_json::from_str(&plan.args[1]).unwrap();
         assert_eq!(

@@ -37,6 +37,31 @@ that checks actions in Claude Code's auto mode. Each session also has the MCP
 server of the exchange with the saved key, so Claude can buy images, speech and
 video.
 
+### Your own keys stay out of the session
+
+A tool can find a key of your own and send it to the exchange next to the key
+of `arc`. `arc` empties each variable that a tool reads such a key from:
+`ANTHROPIC_API_KEY` for Claude Code, and `COPILOT_PROVIDER_BEARER_TOKEN` and
+`COPILOT_PROVIDER_API_KEY_COMMAND` for the GitHub Copilot CLI. A tool does not
+start when a file gives it a key that `arc` cannot replace. With `--worktree`,
+`arc` checks the current folder and the new worktree:
+
+- `arc claude`, when `claude auth status` shows an `apiKeySource`: an
+  `apiKeyHelper` setting, or a login with an Anthropic API key in
+  `~/.config/arc/claude`. The error names the file that sets `apiKeyHelper`.
+  - If that file is the `settings.json` of a plain `claude`, run
+    `arc config claude-share` and leave out `settings`. Do not remove the
+    setting: the plain `claude` needs it.
+  - If no file that `arc` reads sets it, settings that your organization
+    manages can set it. `arc claude` cannot replace them.
+  - For a login, run `CLAUDE_CONFIG_DIR=~/.config/arc/claude claude auth logout`.
+    This does not sign out a plain `claude`.
+- `arc claude`, when a `.claude/settings.json` or `.claude/settings.local.json`
+  file sets `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` or
+  `ANTHROPIC_CUSTOM_HEADERS` in `env`.
+- `arc aider`, when a `.env` file that Aider loads sets `AIDER_OPENAI_API_KEY`
+  or `AIDER_OPENAI_API_BASE`. A `.env` file with `OPENAI_API_KEY` is fine.
+
 ## The menu
 
 `arc` with no command opens a menu. It has two forms:

@@ -120,7 +120,8 @@ fn plan(launch: &Launch<'_>) -> Plan {
         .env(KEY_VAR, launch.api_key)
         .env(BASE_URL_VAR, launch.base_url)
         .env("OPENCODE_CONFIG_CONTENT", config.to_string());
-    plan.remove_env = vec![LEGACY_KEY_VAR.to_string(), LEGACY_BASE_URL_VAR.to_string()];
+    plan.env.clear(LEGACY_KEY_VAR);
+    plan.env.clear(LEGACY_BASE_URL_VAR);
     plan.files.push(ConfigFile {
         home_path: OPENCODE_INSTRUCTIONS_PATH.to_string(),
         contents: agent_instructions(None),
@@ -222,7 +223,7 @@ mod tests {
         };
         let plan = plan(&launch);
         let config: Value =
-            serde_json::from_str(plan.env_value("OPENCODE_CONFIG_CONTENT").unwrap()).unwrap();
+            serde_json::from_str(plan.env.get("OPENCODE_CONFIG_CONTENT").unwrap()).unwrap();
         assert_eq!(
             config["mcp"],
             json!({
