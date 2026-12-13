@@ -122,11 +122,12 @@ mod tests {
         assert_eq!(plan.program, "kimi");
         assert!(plan.args.is_empty());
         assert!(
-            plan.env_value("KIMI_CODE_HOME")
+            plan.env
+                .get("KIMI_CODE_HOME")
                 .is_some_and(|home| home.ends_with(PLAN_HOME_DIR))
         );
-        assert_eq!(plan.env_value("KIMI_DISABLE_TELEMETRY"), Some("1"));
-        assert_eq!(plan.env_value(KEY_VAR), Some("sk-architect-test"));
+        assert_eq!(plan.env.get("KIMI_DISABLE_TELEMETRY"), Some("1"));
+        assert_eq!(plan.env.get(KEY_VAR), Some("sk-architect-test"));
         let file = &plan.files[0];
         assert_eq!(file.home_path, format!("{PLAN_HOME_DIR}/config.toml"));
         let config: toml::Value = toml::from_str(&file.contents).unwrap();

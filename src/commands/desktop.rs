@@ -904,9 +904,11 @@ fn is_claude_var(name: &str) -> bool {
     name.starts_with("ANTHROPIC_") || name.starts_with("CLAUDE_CODE_")
 }
 
-/// The variables that `arc claude` sets for Claude Code.
-fn claude_vars(plan: &Plan) -> impl Iterator<Item = &(String, String)> {
-    plan.env.iter().filter(|(name, _)| is_claude_var(name))
+/// The variables that `arc claude` sets for Claude Code. The recipe gives an
+/// empty value to each credential variable that the plan does not set, so an
+/// app that has only a list of values still clears it.
+fn claude_vars(plan: &Plan) -> impl Iterator<Item = (&str, &str)> {
+    plan.env.values().filter(|(name, _)| is_claude_var(name))
 }
 
 /// The variables that `arc claude` sets for Claude Code, as an env file.
@@ -946,7 +948,7 @@ fn zed_set(text: Option<&str>, plan: &Plan) -> Result<String> {
         jsonc_set(
             &root,
             &[ZED_ENV[0], ZED_ENV[1], ZED_ENV[2], name],
-            &Value::from(value.as_str()),
+            &Value::from(value),
         )?;
     }
     Ok(root.to_string())
@@ -981,9 +983,7 @@ fn zed_remove(text: &str, backup: Option<&str>) -> Result<String> {
 fn opencode_set(text: Option<&str>, plan: &Plan, key: &Path) -> Result<String> {
     let content = plan
         .env
-        .iter()
-        .find(|(name, _)| name == "OPENCODE_CONFIG_CONTENT")
-        .map(|(_, value)| value.as_str())
+        .get("OPENCODE_CONFIG_CONTENT")
         .context("the OpenCode plan has no config")?;
     let config: Value = serde_json::from_str(content)?;
     let mut provider = config["provider"][PROVIDER].clone();
@@ -1128,12 +1128,7 @@ fn jsonc_get(text: Option<&str>, path: &[&str]) -> Option<Value> {
 /// The third-party configuration of Claude Desktop, in the JSON form of its
 /// Import configuration… window. The app runs `arc desktop key` for the key.
 fn claude_config(base_url: &str, plan: &Plan, arc: &str) -> Value {
-    let env = |name: &str| {
-        plan.env
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, v)| v.clone())
-    };
+    let env = |name: &str| plan.env.get(name).map(str::to_string);
     let mut models: Vec<String> = vec![];
     for name in [
         "ANTHROPIC_MODEL",
@@ -1261,6 +1256,10 @@ mod tests {
         assert!(text.contains("ANTHROPIC_BASE_URL=\"https://x.test\""));
         assert!(text.contains("ANTHROPIC_MODEL=\"cc.anthropic/claude-opus-5-5\""));
         assert!(text.contains("x-architect-cap-usd: 0.50"));
+        assert!(
+            text.contains("ANTHROPIC_API_KEY=\"\""),
+            "Conductor starts Claude Code with the shell, which can hold an Anthropic key"
+        );
         assert!(!text.contains("ARCHITECT_"));
         assert!(
             text.lines()

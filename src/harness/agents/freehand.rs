@@ -89,7 +89,7 @@ mod tests {
                 "m",
             ]
         );
-        assert_eq!(plan.env_value(KEY_VAR), Some("sk-architect-test"));
+        assert_eq!(plan.env.get(KEY_VAR), Some("sk-architect-test"));
         assert!(plan.files.is_empty());
     }
 

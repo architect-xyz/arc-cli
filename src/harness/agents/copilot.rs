@@ -60,7 +60,9 @@ fn variables(launch: &Launch<'_>, token: &str, plan: bool) -> Vec<(String, Strin
 
 fn plan(launch: &Launch<'_>) -> Plan {
     let mut plan = Plan::new("copilot");
-    plan.env = variables(launch, launch.api_key, true);
+    plan.env = variables(launch, launch.api_key, true)
+        .into_iter()
+        .collect();
     plan
 }
 

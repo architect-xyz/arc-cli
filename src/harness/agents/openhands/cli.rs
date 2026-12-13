@@ -27,7 +27,9 @@ fn plan(launch: &Launch<'_>) -> Plan {
     let mut plan = Plan::new("openhands").args(["--override-with-envs"]);
     plan.env = recipes::get(TOOL.id)
         .expect("the openhands-cli recipe is embedded")
-        .env(launch, launch.api_key);
+        .env(launch, launch.api_key)
+        .into_iter()
+        .collect();
     plan
 }
 

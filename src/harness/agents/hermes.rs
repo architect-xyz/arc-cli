@@ -25,11 +25,7 @@ const PLUGIN_BASE_URL: &str = "https://router.inference.ai.exchange/v1";
 /// must end in `/v1`. `arc` itself reads the value with or without `/v1`.
 fn plan(launch: &Launch<'_>) -> Plan {
     let mut plan = Plan::new("hermes").key(launch);
-    for (name, value) in &mut plan.env {
-        if name == BASE_URL_VAR {
-            *value = launch.v1();
-        }
-    }
+    plan.env.set(BASE_URL_VAR, launch.v1());
     plan
 }
 

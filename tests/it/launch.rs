@@ -245,3 +245,90 @@ fn a_name_that_the_model_list_leaves_out_starts_the_tool() {
             .ends_with("collection:deepseek")
     );
 }
+
+/// Runs `arc run <tool>` with `vars` added to the shell of the person.
+fn run_with(world: &World, tool: &str, vars: &[(&str, &str)]) -> std::process::Output {
+    let mut command = world.arc();
+    command.envs(vars.iter().copied()).arg("run").arg(tool);
+    command.output().unwrap()
+}
+
+#[test]
+fn a_credential_of_the_shell_does_not_reach_a_tool_that_would_send_it() {
+    let world = World::new();
+    world.fake_claude();
+    let shell = [
+        ("ANTHROPIC_API_KEY", "sk-ant-mine"),
+        ("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/h/.claude"),
+        ("COPILOT_PROVIDER_BEARER_TOKEN", "mine"),
+        ("COPILOT_PROVIDER_API_KEY_COMMAND", "echo mine"),
+    ];
+    let output = run_with(&world, "claude", &shell);
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        matches!(
+            world.tool_env("ANTHROPIC_API_KEY").as_deref(),
+            None | Some("")
+        ),
+        "Claude Code sends this variable as x-api-key"
+    );
+    assert_eq!(world.tool_env("CLAUDE_SECURESTORAGE_CONFIG_DIR"), None);
+
+    world.fake_tool("copilot");
+    let output = run_with(&world, "copilot", &shell);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        world.tool_env("COPILOT_PROVIDER_API_KEY").as_deref(),
+        Some("sk-test")
+    );
+    assert_eq!(
+        world.tool_env("COPILOT_PROVIDER_BEARER_TOKEN").as_deref(),
+        Some("")
+    );
+    assert_eq!(
+        world
+            .tool_env("COPILOT_PROVIDER_API_KEY_COMMAND")
+            .as_deref(),
+        Some("")
+    );
+}
+
+#[test]
+fn claude_code_with_a_key_of_its_own_does_not_start() {
+    let world = World::new();
+    world.fake_claude();
+    for source in ["/login managed key", "apiKeyHelper"] {
+        let status = format!(r#"{{"loggedIn":true,"apiKeySource":"{source}"}}"#);
+        let output = run_with(&world, "claude", &[("AUTH_STATUS", &status)]);
+        assert!(!output.status.success(), "{source}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(error.contains(source), "{error}");
+        assert!(
+            !world.dir.path().join("record/env").exists(),
+            "{source} started"
+        );
+    }
+    let output = run_with(
+        &world,
+        "claude",
+        &[("AUTH_STATUS", r#"{"loggedIn":false}"#)],
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+fn aider_does_not_start_when_a_dotenv_file_replaces_its_key() {
+    let world = World::new();
+    world.fake_tool("aider");
+    std::fs::write(world.home().join(".env"), "OPENAI_API_KEY=sk-mine\n").unwrap();
+    started(&world, "aider", &[]);
+    assert_eq!(
+        world.tool_env("AIDER_OPENAI_API_KEY").as_deref(),
+        Some("sk-test")
+    );
+    std::fs::remove_file(world.dir.path().join("record/env")).unwrap();
+    std::fs::write(world.home().join(".env"), "AIDER_OPENAI_API_KEY=sk-mine\n").unwrap();
+    let output = world.run("aider", &[]);
+    assert!(!output.status.success());
+    assert!(!world.dir.path().join("record/env").exists());
+}

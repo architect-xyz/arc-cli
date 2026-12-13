@@ -3,8 +3,9 @@ pip install aider-chat'''
 
 [env.vars]
 ARCHITECT_API_KEY = "sk-architect-..."
-OPENAI_API_BASE = "{{origin}}/v1"
-OPENAI_API_KEY = "$ARCHITECT_API_KEY"
+# Aider loads a `.env` file over OPENAI_API_KEY, and these two over the file.
+AIDER_OPENAI_API_BASE = "{{origin}}/v1"
+AIDER_OPENAI_API_KEY = "$ARCHITECT_API_KEY"
 
 [[files]]
 content = '''[

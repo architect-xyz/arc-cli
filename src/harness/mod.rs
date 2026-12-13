@@ -16,6 +16,8 @@ use crate::models::name::{DEFAULT_AUTO_CAP_USD, is_auto};
 
 pub mod agents;
 pub mod apps;
+mod clients;
+pub mod env;
 mod openai;
 pub mod recipes;
 mod sdks;
@@ -481,24 +483,12 @@ impl Launch<'_> {
 pub struct Plan {
     pub program: String,
     pub args: Vec<String>,
-    pub env: Vec<(String, String)>,
-    /// Variables to take out of the inherited environment. They would
-    /// otherwise take precedence over the exchange.
-    pub remove_env: Vec<String>,
+    pub env: env::Env,
     /// Files to write before the start. They hold no key.
     pub files: Vec<ConfigFile>,
 }
 
 impl Plan {
-    /// The value of an environment variable the plan sets.
-    #[cfg(test)]
-    pub fn env_value(&self, name: &str) -> Option<&str> {
-        self.env
-            .iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.as_str())
-    }
-
     fn new(program: &str) -> Self {
         Self {
             program: program.to_string(),
@@ -507,7 +497,7 @@ impl Plan {
     }
 
     fn env(mut self, name: &str, value: impl Into<String>) -> Self {
-        self.env.push((name.to_string(), value.into()));
+        self.env.set(name, value);
         self
     }
 
@@ -616,7 +606,7 @@ fn openai_compatible_guide(launch: &Launch<'_>) -> Guide {
 /// takes its endpoint from the environment. The official SDKs, LiteLLM and
 /// LangChain read these names. A program that sets its own endpoint in code
 /// does not need them.
-pub fn library_env(launch: &Launch<'_>) -> Vec<(String, String)> {
+pub fn library_env(launch: &Launch<'_>) -> env::Env {
     let v1 = launch.v1();
     [
         ("OPENAI_BASE_URL", v1.as_str()),
@@ -629,7 +619,6 @@ pub fn library_env(launch: &Launch<'_>) -> Vec<(String, String)> {
         (BASE_URL_VAR, launch.base_url),
     ]
     .into_iter()
-    .map(|(k, v)| (k.to_string(), v.to_string()))
     .collect()
 }
 
@@ -775,7 +764,7 @@ mod tests {
                 tool.id
             );
             assert!(
-                plan.env.iter().any(|(_, v)| v == KEY),
+                plan.env.values().any(|(_, v)| v == KEY),
                 "{} never receives the key",
                 tool.id
             );

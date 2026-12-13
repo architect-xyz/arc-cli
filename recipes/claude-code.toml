@@ -7,6 +7,9 @@ npm install -g @anthropic-ai/claude-code'''
 [env.vars]
 ANTHROPIC_AUTH_TOKEN = "$ARCHITECT_API_KEY"
 ANTHROPIC_BASE_URL = "{{origin}}"
+# Claude Code sends an Anthropic key from the shell as x-api-key next to the
+# token. The empty value keeps that key away from the exchange.
+ANTHROPIC_API_KEY = ""
 # `arc claude main/sub` sets the SONNET and HAIKU model and name variables
 # and CLAUDE_CODE_SUBAGENT_MODEL to the second model.
 ANTHROPIC_DEFAULT_HAIKU_MODEL = "cc.anthropic/{{model}}"

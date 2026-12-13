@@ -90,8 +90,7 @@ fn config(launch: &Launch<'_>, plan: bool) -> String {
 fn plan(launch: &Launch<'_>) -> Plan {
     let home = std::env::var("HOME").unwrap_or_default();
     let mut plan = Plan::new("grok").key(launch);
-    plan.env
-        .push(("GROK_HOME".to_string(), format!("{home}/{HOME_DIR}")));
+    plan.env.set("GROK_HOME", format!("{home}/{HOME_DIR}"));
     plan.files.push(ConfigFile {
         home_path: CONFIG_FILE.to_string(),
         contents: config(launch, true),
