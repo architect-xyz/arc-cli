@@ -43,7 +43,8 @@ A tool can find a key of your own and send it to the exchange next to the key
 of `arc`. `arc` empties each variable that a tool reads such a key from:
 `ANTHROPIC_API_KEY` for Claude Code, and `COPILOT_PROVIDER_BEARER_TOKEN` and
 `COPILOT_PROVIDER_API_KEY_COMMAND` for the GitHub Copilot CLI. A tool does not
-start when a file gives it a key that `arc` cannot replace:
+start when a file gives it a key that `arc` cannot replace. With `--worktree`,
+`arc` checks the current folder and the new worktree:
 
 - `arc claude`, when `claude auth status` shows an `apiKeySource`: an
   `apiKeyHelper` setting, or a login with an Anthropic API key in

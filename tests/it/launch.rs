@@ -332,3 +332,36 @@ fn aider_does_not_start_when_a_dotenv_file_replaces_its_key() {
     assert!(!output.status.success());
     assert!(!world.dir.path().join("record/env").exists());
 }
+
+#[test]
+fn a_worktree_of_another_branch_is_checked_for_a_key_of_its_own() {
+    let world = World::new();
+    world.fake_tool("aider");
+    let repo = world.folder("repo");
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-C"])
+            .arg(&repo)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "start"]);
+    git(&["checkout", "-q", "-b", "other"]);
+    std::fs::write(repo.join(".env"), "AIDER_OPENAI_API_KEY=sk-mine\n").unwrap();
+    git(&["add", ".env"]);
+    git(&["commit", "-q", "-m", "key"]);
+    git(&["checkout", "-q", "main"]);
+    let output = world
+        .arc()
+        .current_dir(&repo)
+        .args(["run", "aider", "--worktree=w", "--base", "other"])
+        .output()
+        .unwrap();
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{error}");
+    assert!(error.contains("AIDER_OPENAI_API_KEY"), "{error}");
+    assert!(!world.dir.path().join("record/env").exists());
+}
