@@ -447,7 +447,10 @@ fn guide(launch: &Launch<'_>) -> Guide {
             "ANTHROPIC_API_KEY stays empty. Claude Code sends it as x-api-key next to the token, so your Anthropic key would reach the exchange.",
         )
         .note(
-            "Claude Code also sends the key of an apiKeyHelper setting or of an API key login. If `claude auth status` shows an apiKeySource, remove that setting or run `claude auth logout`.",
+            "Claude Code also sends the key of an apiKeyHelper setting or of an API key login. If `claude auth status` shows an apiKeySource, also run `export CLAUDE_CONFIG_DIR=\"$HOME/.config/arc/claude\"`. That directory has no login and none of your user settings.",
+        )
+        .note(
+            "Do not run `claude auth logout` for this: it also signs out your normal claude. A project .claude/settings.json still applies, so remove an apiKeyHelper from it.",
         )
         .note("Do not sign out of a Claude subscription: your Anthropic login stays as it is.")
         .note("Keep a settings file with a key out of version control.")

@@ -48,8 +48,14 @@ start when a file gives it a key that `arc` cannot replace. With `--worktree`,
 
 - `arc claude`, when `claude auth status` shows an `apiKeySource`: an
   `apiKeyHelper` setting, or a login with an Anthropic API key in
-  `~/.config/arc/claude`. Run `CLAUDE_CONFIG_DIR=~/.config/arc/claude claude auth logout`
-  to remove that login.
+  `~/.config/arc/claude`. The error names the file that sets `apiKeyHelper`.
+  - If that file is the `settings.json` of a plain `claude`, run
+    `arc config claude-share` and leave out `settings`. Do not remove the
+    setting: the plain `claude` needs it.
+  - If no file that `arc` reads sets it, settings that your organization
+    manages can set it. `arc claude` cannot replace them.
+  - For a login, run `CLAUDE_CONFIG_DIR=~/.config/arc/claude claude auth logout`.
+    This does not sign out a plain `claude`.
 - `arc claude`, when a `.claude/settings.json` or `.claude/settings.local.json`
   file sets `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL` or
   `ANTHROPIC_CUSTOM_HEADERS` in `env`.

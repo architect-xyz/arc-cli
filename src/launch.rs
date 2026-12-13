@@ -803,7 +803,7 @@ async fn refuse_own_keys(
         let mut files = claude::settings_files(home, &claude_home.dir, dir);
         files.extend(claude_home.settings.clone());
         claude::refuse_credential_settings(&files)?;
-        claude::refuse_own_key(claude_home, dir).await?;
+        claude::refuse_own_key(claude_home, dir, &files).await?;
     }
     if tool.id == harness::agents::aider::TOOL.id {
         harness::agents::aider::refuse_dotenv_keys(home, dir)?;
