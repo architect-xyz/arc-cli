@@ -197,11 +197,23 @@ pub struct Balance {
 pub struct Usage {
     pub window_days: u32,
     pub since: String,
+    /// The figures include the jobs settled before this time. Absent when the
+    /// gateway does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
     pub jobs: i64,
     pub tokens_in: i64,
     pub tokens_out: i64,
     pub charged_usd: f64,
     pub models: Vec<ModelUsage>,
+}
+
+impl Usage {
+    pub fn settled_through(&self) -> Option<String> {
+        let at = chrono::DateTime::parse_from_rfc3339(self.until.as_deref()?).ok()?;
+        let at = at.with_timezone(&chrono::Utc);
+        Some(format!("{}", at.format("%Y-%m-%d %H:%M UTC")))
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -443,4 +455,36 @@ pub struct PromptSkipped {
     /// `stored`: an earlier upload has it. `unknown_job`: the job does not
     /// belong to the project.
     pub reason: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Usage;
+
+    fn usage(until: &str) -> Usage {
+        serde_json::from_str(&format!(
+            r#"{{"window_days": 7, "since": "2026-12-08T00:00:00Z", {until}
+                "jobs": 0, "tokens_in": 0, "tokens_out": 0, "charged_usd": 0.0, "models": []}}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn usage_names_the_time_that_its_figures_reach() {
+        let timed = usage(r#""until": "2026-12-14T09:45:00.123Z","#);
+        assert_eq!(
+            timed.settled_through().as_deref(),
+            Some("2026-12-14 09:45 UTC")
+        );
+        let json = serde_json::to_value(&timed).unwrap();
+        assert_eq!(json["until"], "2026-12-14T09:45:00.123Z");
+    }
+
+    #[test]
+    fn usage_from_a_gateway_that_names_no_time_still_loads() {
+        let untimed = usage("");
+        assert_eq!(untimed.settled_through(), None);
+        let json = serde_json::to_value(&untimed).unwrap();
+        assert!(json.get("until").is_none());
+    }
 }

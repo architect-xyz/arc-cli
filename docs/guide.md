@@ -104,7 +104,7 @@ exits.
 | `arc setup`                                     | Guided first run: sign in, pick the default agent, ranking and cap, connect MCP, save the project file. Needs a terminal. |
 | `arc login`, `logout`                           | Sign in with the browser, with a key for this computer. Remove both. |
 | `arc keys list`, `create`, `revoke`             | Manage API keys. Needs `arc login --keys`.                    |
-| `arc workspace balance`, `usage`                | Read the money of the workspace. Needs `arc login`.           |
+| `arc workspace balance`, `usage`                | Read the money of the workspace. Usage can be 30 minutes behind, and names its time. Needs `arc login`. |
 | `arc job [id]`                                  | Pick a settled job and read its receipt.                         |
 | `arc model`, `model apply`, `model open`        | List and pick models. Narrow the list that agents see.           |
 | `arc collections`, `collections show <name>`    | List the sets of models that you call by one name, such as `collection:deepseek`. No sign-in needed. |
