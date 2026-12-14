@@ -382,6 +382,12 @@ pub async fn workspace_usage(settings: &Settings, days: u32, json: bool) -> Resu
         usage.window_days,
         if usage.window_days == 1 { "" } else { "s" },
     );
+    if let Some(time) = usage.settled_through() {
+        println!(
+            "{}",
+            style(format!("includes jobs settled through {time}")).dim()
+        );
+    }
     if usage.models.is_empty() {
         return Ok(());
     }
