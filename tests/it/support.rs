@@ -207,6 +207,14 @@ fn answer(stream: &mut std::net::TcpStream) {
         ("200 OK", "", models_json())
     } else if request.starts_with("POST /v1/exchange/dry-run") {
         dry_run(&request)
+    } else if request.starts_with("POST /v1/orders/") {
+        let error = serde_json::json!({ "error": {
+            "message": "order ord_done is completed and cannot be cancelled",
+            "code": "order_not_cancellable",
+        }});
+        ("409 Conflict", "", error.to_string())
+    } else if request.starts_with("POST /v1/orders") || request.starts_with("GET /v1/orders") {
+        orders(&request)
     } else if request.starts_with("POST /v1/messages") {
         (
             "200 OK",
@@ -240,6 +248,40 @@ fn dry_run(request: &str) -> (&'static str, &'static str, String) {
     } else {
         ("200 OK", "", "{}".to_string())
     }
+}
+
+/// A placed order echoes the model and the cap of the body. Like the
+/// exchange, the fake refuses an order with no idempotency key.
+fn orders(request: &str) -> (&'static str, &'static str, String) {
+    let (head, body) = request.split_once("\r\n\r\n").unwrap_or((request, ""));
+    let body = serde_json::from_str::<serde_json::Value>(body).unwrap_or_default();
+    let mut order = serde_json::json!({
+        "id": "ord_1", "object": "order", "status": "resting", "model": "gpt-5",
+        "created_at": 1_765_000_000, "expires_at": 1_765_003_600,
+        "cap_nanos": 20_000_000, "lowest_cap_nanos": 26_000_000, "attempts": 0,
+    });
+    if head.starts_with("GET") {
+        return (
+            "200 OK",
+            "",
+            serde_json::json!({ "data": [order], "limit": 25 }).to_string(),
+        );
+    }
+    if !head.to_lowercase().contains("\r\nidempotency-key:") {
+        let error = serde_json::json!({ "error": {
+            "message": "send an idempotency key",
+            "code": "idempotency_key_required",
+        }});
+        return ("400 Bad Request", "", error.to_string());
+    }
+    order["model"] = body["request"]["model"].clone();
+    order["cap_nanos"] = ((body["request"]["exchange"]["cap_usd"]
+        .as_f64()
+        .unwrap_or(0.0)
+        * 1e9)
+        .round() as i64)
+        .into();
+    ("200 OK", "", order.to_string())
 }
 
 fn models_json() -> String {

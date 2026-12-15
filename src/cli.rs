@@ -1,7 +1,7 @@
 //! The command line of `arc`: every command, flag and argument, and the
 //! name that the usage event carries for each command.
 
-use crate::api::{KeyScope, Period};
+use crate::api::{KeyScope, OrderId, OrderStatus, Period};
 use crate::launch;
 use crate::models::filter;
 use crate::options;
@@ -202,6 +202,13 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Place, list and cancel resting orders: requests that wait for a price
+    #[command(
+        alias = "orders",
+        args_conflicts_with_subcommands = true,
+        after_help = "Examples:\n  arc order place 'Summarize this contract.' --cap 0.02 --model gpt-oss-120b --expires 6h\n  arc order place @notes.txt --cap 0.05\n  arc order --status resting\n  arc order ord_1a2b3c\n  arc order cancel ord_1a2b3c\n\nThe exchange holds the cap from the balance until the order ends."
+    )]
+    Order(OrderArgs),
     /// List and pick models, open the models page, narrow the list coding agents see
     #[command(alias = "use", args_conflicts_with_subcommands = true)]
     Model(ModelArgs),
@@ -434,6 +441,54 @@ pub struct ModelArgs {
 }
 
 #[derive(Args)]
+pub struct OrderArgs {
+    #[command(subcommand)]
+    pub command: Option<OrderCommand>,
+    /// Show this order and skip the list
+    pub order_id: Option<OrderId>,
+    /// List only the orders in this state
+    #[arg(long, value_enum)]
+    pub status: Option<OrderStatus>,
+    /// Orders to load at a time
+    #[arg(long, default_value_t = 25, value_parser = clap::value_parser!(u32).range(1..=100))]
+    pub limit: u32,
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Subcommand)]
+pub enum OrderCommand {
+    /// Place an order. The exchange runs it when an offer's firm cap is at or below the cap.
+    Place {
+        /// The prompt. `@file` reads a file and `@-` reads stdin.
+        prompt: String,
+        /// The model. The default is `arc model`.
+        #[arg(short, long)]
+        model: Option<String>,
+        /// The most the order may cost, in USD. The exchange holds it until the order ends.
+        #[arg(long)]
+        cap: f64,
+        /// The most output tokens. A smaller value makes the firm cap of each offer smaller.
+        #[arg(long, default_value_t = crate::commands::DEFAULT_ORDER_MAX_TOKENS)]
+        max_tokens: u32,
+        /// How long the order may rest: 90, 30m, 6h or 1d. The default and the maximum are set by the exchange.
+        #[arg(long, value_parser = crate::commands::parse_expiry)]
+        expires: Option<u64>,
+        /// Send the same key again to get the same order and not a second one. The default is a new key.
+        #[arg(long)]
+        idempotency_key: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Cancel a resting order. Its cap returns to the balance.
+    Cancel {
+        order_id: OrderId,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Args)]
 pub struct CollectionsArgs {
     #[command(subcommand)]
     pub command: Option<CollectionsCommand>,
@@ -622,6 +677,11 @@ impl Command {
                 WorkspaceCommand::Usage { .. } => ("workspace.usage", None),
             },
             Self::Job { .. } => ("job", None),
+            Self::Order(args) => match args.command {
+                None => ("order", None),
+                Some(OrderCommand::Place { .. }) => ("order.place", None),
+                Some(OrderCommand::Cancel { .. }) => ("order.cancel", None),
+            },
             Self::Model(_) => ("model", None),
             Self::Collections(_) => ("collections", None),
             Self::Presets(_) => ("presets", None),
@@ -998,6 +1058,15 @@ mod tests {
             ("run", Some("goose"))
         );
         assert_eq!(telemetry_of(&["arc", "goose"]), ("external", Some("goose")));
+        assert_eq!(telemetry_of(&["arc", "orders"]), ("order", None));
+        assert_eq!(
+            telemetry_of(&["arc", "order", "place", "hi", "--cap", "0.02"]),
+            ("order.place", None)
+        );
+        assert_eq!(
+            telemetry_of(&["arc", "order", "cancel", "ord_1"]),
+            ("order.cancel", None)
+        );
     }
 
     #[test]
@@ -1012,6 +1081,40 @@ mod tests {
             telemetry_of(&["arc", "exec", "--", "python", "app.py"]),
             ("exec", None)
         );
+    }
+
+    #[test]
+    fn an_order_needs_a_cap_and_reads_its_state_and_expiry() {
+        assert!(Cli::try_parse_from(["arc", "order", "place", "hi"]).is_err());
+        assert!(
+            Cli::try_parse_from([
+                "arc",
+                "order",
+                "place",
+                "hi",
+                "--cap",
+                "0.1",
+                "--expires",
+                "6h"
+            ])
+            .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "arc",
+                "order",
+                "place",
+                "hi",
+                "--cap",
+                "0.1",
+                "--expires",
+                "1w"
+            ])
+            .is_err()
+        );
+        assert!(Cli::try_parse_from(["arc", "order", "--status", "in_progress"]).is_ok());
+        assert!(Cli::try_parse_from(["arc", "order", "--status", "unknown"]).is_err());
+        assert!(Cli::try_parse_from(["arc", "order", "ord_1a2b"]).is_ok());
     }
 
     #[test]

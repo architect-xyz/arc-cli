@@ -62,6 +62,62 @@ pub fn usd(amount: f64) -> String {
     }
 }
 
+/// Lets the person pick from a list that `load` fills one page at a time, and
+/// calls `show` with each pick until the person presses Esc. `load` takes the
+/// cursor of the next page and returns the rows and the cursor after them.
+pub async fn browse<T>(
+    prompt: &str,
+    empty: &str,
+    mut load: impl AsyncFnMut(Option<String>) -> anyhow::Result<(Vec<T>, Option<String>)>,
+    line: impl Fn(&T) -> String,
+    mut show: impl AsyncFnMut(&T) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let mut rows: Vec<T> = vec![];
+    let mut cursor: Option<String> = None;
+    let mut more = true;
+    let mut selected = 0;
+    loop {
+        if more && (rows.is_empty() || selected == rows.len()) {
+            let (page, next) = load(cursor.take()).await?;
+            cursor = next;
+            more = cursor.is_some();
+            rows.extend(page);
+        }
+        if rows.is_empty() {
+            println!("{empty}");
+            return Ok(());
+        }
+        let mut lines: Vec<String> = rows.iter().map(&line).collect();
+        if more {
+            lines.push(style("load more…").dim().to_string());
+        }
+        let Some(choice) =
+            dialoguer::FuzzySelect::with_theme(&dialoguer::theme::ColorfulTheme::default())
+                .with_prompt(format!("{prompt} (type to filter, Esc to quit)"))
+                .items(&lines)
+                .default(selected.min(lines.len() - 1))
+                .interact_opt()?
+        else {
+            return Ok(());
+        };
+        selected = choice;
+        if let Some(row) = rows.get(choice) {
+            show(row).await?;
+        }
+    }
+}
+
+/// Lays out labels and values, one pair a line, with a blank line around them.
+pub fn details(rows: Vec<(&str, String)>) -> String {
+    let mut out: Vec<String> = rows
+        .into_iter()
+        .map(|(label, value)| format!("{}  {value}", style(format!("{label:<11}")).dim()))
+        .collect();
+    out.insert(0, String::new());
+    out.push(String::new());
+    out.join("\n")
+}
+
 /// Lays out rows in columns, with a dim header. A cell may carry colour.
 pub fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     let widths: Vec<usize> = (0..header.len())

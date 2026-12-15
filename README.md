@@ -88,6 +88,7 @@ arc claude --worktree          # work in a new git worktree
 arc model                      # list and pick models
 arc workspace balance          # money left
 arc job                        # read the receipt of a request
+arc order place @task.md --cap 0.02   # run a request when the price drops to the cap
 arc doctor                     # the settings in use, and what is wrong
 ```
 

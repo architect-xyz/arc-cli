@@ -1,11 +1,10 @@
 //! `arc job`: list settled jobs and read one.
 
+use super::explain_key;
 use crate::api::{Exchange, JobDetail, JobSummary};
 use crate::config::Settings;
-use crate::ui::{interactive, table, usd};
+use crate::ui::{browse, details, interactive, table, usd};
 use anyhow::{Context, Result};
-use console::style;
-use dialoguer::{FuzzySelect, theme::ColorfulTheme};
 use std::time::Duration;
 
 /// The UTC days that `arc job` lists when no `--days` is given.
@@ -47,41 +46,20 @@ pub async fn jobs(settings: &Settings, request: Jobs) -> Result<()> {
         return Ok(());
     }
 
-    let mut jobs: Vec<JobSummary> = vec![];
-    let mut cursor: Option<String> = None;
-    let mut more = true;
-    let mut selected = 0;
-    loop {
-        if more && (jobs.is_empty() || selected == jobs.len()) {
+    browse(
+        "Job",
+        &format!("no jobs in the last {} days", request.days),
+        async |cursor| {
             let page = exchange
                 .receipts(key, since_ns, request.limit, cursor.as_deref())
                 .await
                 .map_err(explain_key)?;
-            cursor = page.next_cursor;
-            more = cursor.is_some();
-            jobs.extend(page.receipts);
-        }
-        if jobs.is_empty() {
-            println!("no jobs in the last {} days", request.days);
-            return Ok(());
-        }
-        let mut lines: Vec<String> = jobs.iter().map(job_line).collect();
-        if more {
-            lines.push(style("load more…").dim().to_string());
-        }
-        let Some(choice) = FuzzySelect::with_theme(&ColorfulTheme::default())
-            .with_prompt("Job (type to filter, Esc to quit)")
-            .items(&lines)
-            .default(selected.min(lines.len() - 1))
-            .interact_opt()?
-        else {
-            return Ok(());
-        };
-        selected = choice;
-        if let Some(job) = jobs.get(choice) {
-            show_job(&exchange, key, &job.job_id, false).await?;
-        }
-    }
+            Ok((page.receipts, page.next_cursor))
+        },
+        job_line,
+        async |job: &JobSummary| show_job(&exchange, key, &job.job_id, false).await,
+    )
+    .await
 }
 
 /// The start of the window as unix nanoseconds.
@@ -198,23 +176,5 @@ fn job_detail(job: &JobDetail) -> String {
     if let Some(failure) = &job.failure {
         rows.push(("failure", format!("{}: {}", failure.code, failure.message)));
     }
-    let mut out: Vec<String> = rows
-        .into_iter()
-        .map(|(label, value)| format!("{}  {value}", style(format!("{label:<11}")).dim()))
-        .collect();
-    out.insert(0, String::new());
-    out.push(String::new());
-    out.join("\n")
-}
-
-/// A refusal of the saved key, in words for the person.
-fn explain_key(e: anyhow::Error) -> anyhow::Error {
-    match e
-        .downcast_ref::<crate::api::ApiError>()
-        .map(|e| e.status.as_u16())
-    {
-        Some(401) => e.context("the exchange did not accept the saved API key: run `arc login` for a new one"),
-        Some(403) => e.context("the saved API key cannot read the account: make one with `arc keys create --scope read`"),
-        _ => e,
-    }
+    details(rows)
 }
