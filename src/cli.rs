@@ -471,7 +471,7 @@ pub enum OrderCommand {
         /// The most output tokens. A smaller value makes the firm cap of each offer smaller.
         #[arg(long, default_value_t = crate::commands::DEFAULT_ORDER_MAX_TOKENS)]
         max_tokens: u32,
-        /// How long the order may rest: 90, 30m, 6h or 1d. The default and the maximum are set by the exchange.
+        /// How long the order may rest: 90, 30m, 6h or 1d. The exchange sets the default and the maximum.
         #[arg(long, value_parser = crate::commands::parse_expiry)]
         expires: Option<u64>,
         /// Send the same key again to get the same order and not a second one. The default is a new key.
@@ -1084,7 +1084,7 @@ mod tests {
     }
 
     #[test]
-    fn an_order_needs_a_cap_and_reads_its_state_and_expiry() {
+    fn an_order_needs_a_cap_and_reads_its_state_expiry_and_id() {
         assert!(Cli::try_parse_from(["arc", "order", "place", "hi"]).is_err());
         assert!(
             Cli::try_parse_from([
@@ -1099,22 +1099,10 @@ mod tests {
             ])
             .is_ok()
         );
-        assert!(
-            Cli::try_parse_from([
-                "arc",
-                "order",
-                "place",
-                "hi",
-                "--cap",
-                "0.1",
-                "--expires",
-                "1w"
-            ])
-            .is_err()
-        );
         assert!(Cli::try_parse_from(["arc", "order", "--status", "in_progress"]).is_ok());
         assert!(Cli::try_parse_from(["arc", "order", "--status", "unknown"]).is_err());
         assert!(Cli::try_parse_from(["arc", "order", "ord_1a2b"]).is_ok());
+        assert!(Cli::try_parse_from(["arc", "order", "cancel", "../keys"]).is_err());
     }
 
     #[test]

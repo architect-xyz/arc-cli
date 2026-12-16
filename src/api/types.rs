@@ -512,8 +512,8 @@ impl Order {
             .as_str()
     }
 
-    /// Whether an offer at the lowest cap would cross: `None` when no offer
-    /// serves the model.
+    /// Whether the lowest firm cap is at or below the cap of the order. `None`
+    /// when no offer serves the model.
     pub fn cap_crosses(&self) -> Option<bool> {
         self.lowest_cap_nanos.map(|lowest| lowest <= self.cap_nanos)
     }
@@ -533,8 +533,8 @@ pub struct OrderPage {
     pub next_cursor: Option<String>,
 }
 
-/// The id of an order, `ord_` and letters or digits. The id goes into a path,
-/// so other text is refused.
+/// The id of an order: `ord_`, then letters or digits. The id goes into a
+/// path, so `arc` refuses other text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderId(String);
 

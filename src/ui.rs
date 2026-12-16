@@ -107,7 +107,8 @@ pub async fn browse<T>(
     }
 }
 
-/// Lays out labels and values, one pair a line, with a blank line around them.
+/// Lays out labels and values, one pair on each line, with a blank line
+/// before and after them.
 pub fn details(rows: Vec<(&str, String)>) -> String {
     let mut out: Vec<String> = rows
         .into_iter()

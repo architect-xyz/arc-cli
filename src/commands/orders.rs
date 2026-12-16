@@ -9,7 +9,8 @@ use anyhow::{Context, Result, bail, ensure};
 use console::style;
 use serde_json::{Map, Value};
 
-/// The most output tokens of an order when none is given. The console uses the same.
+/// The most output tokens of an order when the person gives no value. The
+/// console uses the same default.
 pub const DEFAULT_MAX_TOKENS: u32 = 1024;
 
 /// What `arc order` was asked for.
@@ -28,7 +29,12 @@ pub async fn orders(settings: &Settings, request: Orders) -> Result<()> {
     let exchange = Exchange::new(&settings.base_url)?;
     if let Some(order_id) = &request.order_id {
         let reply = exchange.order(key, order_id).await.map_err(explain)?;
-        return print_order(reply, request.json);
+        if request.json {
+            println!("{}", serde_json::to_string_pretty(&reply)?);
+        } else {
+            println!("{}", order_detail(&read(reply)?));
+        }
+        return Ok(());
     }
     let empty = match request.status {
         Some(status) => format!("no {} orders", status.as_str()),
@@ -201,15 +207,6 @@ pub fn parse_expiry(raw: &str) -> Result<u64> {
 
 fn read(reply: Value) -> Result<Order> {
     serde_json::from_value(reply).context("the exchange sent an order this CLI cannot read")
-}
-
-fn print_order(reply: Value, json: bool) -> Result<()> {
-    if json {
-        println!("{}", serde_json::to_string_pretty(&reply)?);
-    } else {
-        println!("{}", order_detail(&read(reply)?));
-    }
-    Ok(())
 }
 
 fn print_cancelled(order: &Order) {

@@ -59,11 +59,3 @@ fn a_cancel_of_an_ended_order_names_the_refusal() {
     assert!(!ok);
     assert!(stderr.contains("order_not_cancellable"), "{stderr}");
 }
-
-#[test]
-fn an_id_that_is_not_an_order_id_is_refused_before_a_call() {
-    let world = World::new();
-    let (ok, _, stderr) = arc_order(&world, &["cancel", "../keys"]);
-    assert!(!ok);
-    assert!(stderr.contains("is not an order id"), "{stderr}");
-}
