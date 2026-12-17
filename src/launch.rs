@@ -512,7 +512,7 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
     launch.add_mcp = adds_mcp(tool, &home, claude_home.as_ref());
     let mut plan = tool.plan(&launch).context("this tool has no plan")?;
     if tool.id == "opencode" {
-        harness::agents::opencode::keep_server_private(&mut plan, &args).await;
+        harness::agents::opencode::fit_version(&mut plan, &launch, &args).await;
     }
     // Every agent learns where its key works, whatever the tool reads.
     if plan.env.get(harness::BASE_URL_VAR).is_none() {
