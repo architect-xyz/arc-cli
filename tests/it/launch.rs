@@ -1,7 +1,7 @@
 //! What each tool receives when `arc` starts it.
 
 use crate::support::{UNKNOWN_MODEL, World};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn started(world: &World, tool: &str, args: &[&str]) {
     let output = world.run(tool, args);
@@ -44,6 +44,45 @@ fn opencode_2_runs_a_server_with_the_key_of_this_run() {
     world.fake_tool_version("opencode", "1.14.3");
     started(&world, "opencode", &[]);
     assert_eq!(world.recorded("args"), "\n", "OpenCode 1 has no such flag");
+}
+
+#[test]
+fn opencode_2_reads_the_model_list_of_the_exchange() {
+    let world = World::new();
+    let config = |version: &str| -> Value {
+        world.fake_tool_version("opencode", version);
+        started(&world, "opencode", &[]);
+        serde_json::from_str(&world.recorded("opencode_config")).unwrap()
+    };
+    let old = config("1.14.3");
+    assert!(
+        old.get("providers").is_none(),
+        "OpenCode 1 has no discovery"
+    );
+    let new = config("2.6.0");
+    assert!(new.get("provider").is_none());
+    for key in ["model", "instructions", "mcp"] {
+        assert_eq!(new[key], old[key], "{key}");
+    }
+
+    let (before, after) = (
+        &old["provider"]["architect"],
+        &new["providers"]["architect"],
+    );
+    assert_eq!(
+        after["discovery"],
+        json!({ "format": "openrouter", "path": "/v1/openrouter/models?feature=tools" })
+    );
+    assert_eq!(after["settings"]["baseURL"], before["options"]["baseURL"]);
+    assert_eq!(after["settings"]["apiKey"], "{env:ARCHITECT_API_KEY}");
+    assert_eq!(after["headers"], before["options"]["headers"]);
+    let models = after["models"].as_object().unwrap();
+    assert_eq!(models.len(), before["models"].as_object().unwrap().len());
+    assert_eq!(models["gpt-5"]["limit"], before["models"]["gpt-5"]["limit"]);
+    assert_eq!(
+        models["gpt-5"]["capabilities"],
+        before["models"]["gpt-5"]["modalities"]
+    );
 }
 
 #[test]

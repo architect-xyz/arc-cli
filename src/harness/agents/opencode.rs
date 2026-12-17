@@ -23,11 +23,15 @@ pub static TOOL: Tool = Tool {
     guide,
 };
 
+/// The variable that holds the config of one run.
+const CONFIG_VAR: &str = "OPENCODE_CONFIG_CONTENT";
+
 /// The agents that OpenCode starts as subagents.
 const SUBAGENTS: [&str; 2] = ["general", "explore"];
 
-/// OpenCode does not read `/v1/models`, so the config lists every model that
-/// the exchange offers and `/models` shows them. The purchase headers sit on
+/// OpenCode 1 reads no model list, so the config lists every model that the
+/// exchange offers and `/models` shows them. [`read_model_list`] adds the list
+/// of the exchange for OpenCode 2. The purchase headers sit on
 /// the provider, so a model that a person picks later buys under the same
 /// cap and rules as the model that started the session. The key stays an
 /// environment reference. A separate subagent model also runs the small
@@ -51,9 +55,16 @@ fn config(launch: &Launch<'_>, via: bool) -> Value {
                 id
             };
             let mut entry = json!({ "name": name });
-            if card.is_none_or(|card| card.accepts("input.image")) {
+            // OpenCode 2 sends images to a model with no stated modalities.
+            let images = card.is_none_or(|card| card.accepts("input.image"));
+            let input: &[&str] = if images {
+                &["text", "image"]
+            } else {
+                &["text"]
+            };
+            entry["modalities"] = json!({ "input": input, "output": ["text"] });
+            if images {
                 entry["attachment"] = Value::from(true);
-                entry["modalities"] = json!({ "input": ["text", "image"], "output": ["text"] });
             }
             if let Some(window) = card.and_then(|card| card.window()) {
                 let output = card
@@ -119,7 +130,7 @@ fn plan(launch: &Launch<'_>) -> Plan {
     let mut plan = Plan::new("opencode")
         .env(KEY_VAR, launch.api_key)
         .env(BASE_URL_VAR, launch.base_url)
-        .env("OPENCODE_CONFIG_CONTENT", config.to_string());
+        .env(CONFIG_VAR, config.to_string());
     plan.env.clear(LEGACY_KEY_VAR);
     plan.env.clear(LEGACY_BASE_URL_VAR);
     plan.files.push(ConfigFile {
@@ -132,20 +143,9 @@ fn plan(launch: &Launch<'_>) -> Plan {
 /// The flag that makes OpenCode 2 run a server of its own.
 const STANDALONE: &str = "--standalone";
 
-/// OpenCode 2 sends every session to one background service, and the service
-/// outlives the run that started it. The service keeps the environment of
-/// that first run, so it never gets the key of a later run. The key that it
-/// holds is revoked when the first run ends, and then every request gets a
-/// 401. With `--standalone`, each run has a private server with the key of
-/// that run. OpenCode 1 has no service and no such flag, so the plan adds the
-/// flag only for version 2 or later. A person who names a server keeps it.
-pub async fn keep_server_private(plan: &mut Plan, extra: &[String]) {
-    let chose = extra
-        .iter()
-        .any(|arg| [STANDALONE, "--server"].contains(&arg.split('=').next().unwrap_or(arg)));
-    if chose {
-        return;
-    }
+/// Changes the plan for OpenCode 2 or later. OpenCode 1 keeps the plan as it
+/// is, and so does a program that does not state its version.
+pub async fn fit_version(plan: &mut Plan, launch: &Launch<'_>, extra: &[String]) {
     let output = tokio::time::timeout(
         std::time::Duration::from_secs(5),
         tokio::process::Command::new(&plan.program)
@@ -156,14 +156,92 @@ pub async fn keep_server_private(plan: &mut Plan, extra: &[String]) {
     let Ok(Ok(output)) = output else {
         return;
     };
-    if has_service(&String::from_utf8_lossy(&output.stdout)) {
+    if is_version_2(&String::from_utf8_lossy(&output.stdout)) {
+        read_model_list(plan, launch);
+        keep_server_private(plan, extra);
+    }
+}
+
+/// OpenCode 2 sends every session to one background service, and the service
+/// outlives the run that started it. The service keeps the environment of
+/// that first run, so it never gets the key of a later run. The key that it
+/// holds is revoked when the first run ends, and then every request gets a
+/// 401. With `--standalone`, each run has a private server with the key of
+/// that run. OpenCode 1 has no service and no such flag. A person who names a
+/// server keeps it.
+fn keep_server_private(plan: &mut Plan, extra: &[String]) {
+    let chose = extra
+        .iter()
+        .any(|arg| [STANDALONE, "--server"].contains(&arg.split('=').next().unwrap_or(arg)));
+    if !chose {
         plan.args.insert(0, STANDALONE.to_string());
     }
 }
 
-/// Whether `opencode --version` names version 2 or later, which runs a
-/// background service. The output is `opencode v2.4.1` or `2.4.1`.
-fn has_service(version: &str) -> bool {
+/// Makes OpenCode 2 read the model list of the exchange, which has the prices
+/// and stays current in a long session. Only the `providers` format of
+/// OpenCode 2 has `discovery`, and it replaces a `provider` entry of the same
+/// name, so the whole entry moves. The models of the plan stay in it: they
+/// hold the limits and the chosen names, and OpenCode uses them alone when
+/// the exchange does not answer with a list.
+fn read_model_list(plan: &mut Plan, launch: &Launch<'_>) {
+    let Some(mut config) = plan
+        .env
+        .get(CONFIG_VAR)
+        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+    else {
+        return;
+    };
+    let old = config["provider"]["architect"].take();
+    let models: serde_json::Map<String, Value> = old["models"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(id, model)| {
+            let mut entry = json!({ "name": model["name"], "capabilities": model["modalities"] });
+            if let Some(limit) = model.get("limit") {
+                entry["limit"] = limit.clone();
+            }
+            (id.clone(), entry)
+        })
+        .collect();
+    config["providers"] = json!({
+        "architect": {
+            "name": old["name"],
+            "package": "@opencode/ai/providers/openai-compatible",
+            "settings": {
+                "baseURL": old["options"]["baseURL"],
+                "apiKey": old["options"]["apiKey"],
+            },
+            "headers": old["options"]["headers"],
+            "discovery": { "format": "openrouter", "path": list_path(launch.filter) },
+            "models": models,
+        }
+    });
+    if let Some(config) = config.as_object_mut() {
+        config.remove("provider");
+    }
+    plan.env.set(CONFIG_VAR, config.to_string());
+}
+
+/// The address of the model list, with the saved filters. A coding agent needs
+/// tool calls, so the list leaves out a model that does not accept them, as
+/// [`Launch::listed_models`] does.
+fn list_path(filter: Option<&str>) -> String {
+    let mut parts: Vec<String> = filter
+        .into_iter()
+        .flat_map(|filter| filter.split('&'))
+        .map(str::to_string)
+        .collect();
+    match parts.iter_mut().find(|part| part.starts_with("feature=")) {
+        Some(features) => features.push_str(",tools"),
+        None => parts.push("feature=tools".to_string()),
+    }
+    format!("/v1/openrouter/models?{}", parts.join("&"))
+}
+
+/// Whether `opencode --version` names version 2 or later. The output is `opencode v2.4.1` or `2.4.1`.
+fn is_version_2(version: &str) -> bool {
     version
         .split_whitespace()
         .last()
@@ -192,20 +270,40 @@ fn guide(launch: &Launch<'_>) -> Guide {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn a_server_that_the_person_names_stays() {
+    #[test]
+    fn a_server_that_the_person_names_stays() {
         for extra in [["--server=http://x.test"], ["--standalone"]] {
-            let mut plan = Plan::new("program-that-does-not-exist");
-            keep_server_private(&mut plan, &strings(&extra)).await;
+            let mut plan = Plan::new("opencode");
+            keep_server_private(&mut plan, &strings(&extra));
             assert!(plan.args.is_empty());
         }
     }
 
     #[tokio::test]
-    async fn a_program_that_cannot_start_gets_no_flag() {
-        let mut plan = Plan::new("program-that-does-not-exist");
-        keep_server_private(&mut plan, &[]).await;
-        assert!(plan.args.is_empty());
+    async fn a_program_that_cannot_start_keeps_its_plan() {
+        let launch = Launch::default();
+        let mut plan = plan(&launch);
+        plan.program = "program-that-does-not-exist".to_string();
+        let before = plan.clone();
+        fit_version(&mut plan, &launch, &[]).await;
+        assert_eq!(plan, before);
+    }
+
+    #[test]
+    fn the_model_list_keeps_the_saved_filters_and_needs_tools() {
+        for (filter, path) in [
+            (None, "/v1/openrouter/models?feature=tools"),
+            (
+                Some("cost_tier=low&provider=acme"),
+                "/v1/openrouter/models?cost_tier=low&provider=acme&feature=tools",
+            ),
+            (
+                Some("feature=input.image&kind=text"),
+                "/v1/openrouter/models?feature=input.image,tools&kind=text",
+            ),
+        ] {
+            assert_eq!(list_path(filter), path);
+        }
     }
 
     fn strings(args: &[&str]) -> Vec<String> {
