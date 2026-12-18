@@ -106,6 +106,7 @@ exits.
 | `arc keys list`, `create`, `revoke`             | Manage API keys. Needs `arc login --keys`.                    |
 | `arc workspace balance`, `usage`                | Read the money of the workspace. Needs `arc login`.           |
 | `arc job [id]`                                  | Pick a settled job and read its receipt.                         |
+| `arc order [id]`, `order place <prompt> --cap <usd>`, `order cancel <id>` | Place a resting order: a request that waits until an offer's firm cap is at or below your cap. List the orders, read the answer of one, cancel one that waits. The exchange holds the cap from the balance until the order ends. `<prompt>` can be `@file` or `@-` for stdin. The order uses the saved model and rules. |
 | `arc model`, `model apply`, `model open`        | List and pick models. Narrow the list that agents see.           |
 | `arc collections`, `collections show <name>`    | List the sets of models that you call by one name, such as `collection:deepseek`. No sign-in needed. |
 | `arc presets`, `presets show <name>`            | List the saved presets of the workspace and the name to send, `preset:<name>`. Needs `arc login`. |

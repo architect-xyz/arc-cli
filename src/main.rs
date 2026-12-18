@@ -30,8 +30,8 @@ use anyhow::Result;
 use clap::Parser;
 use cli::{
     Cli, CollectionsCommand, Command, DesktopCommand, ExternalArgs, HarnessArgs, KeysCommand,
-    McpCommand, ModelCommand, PresetsCommand, ProjectCommand, RecordCommand, TelemetryAction,
-    WorkspaceCommand, WorktreeCommand,
+    McpCommand, ModelCommand, OrderCommand, PresetsCommand, ProjectCommand, RecordCommand,
+    TelemetryAction, WorkspaceCommand, WorktreeCommand,
 };
 use commands::{BrowserLogin, CreateKey};
 use config::Settings;
@@ -248,6 +248,40 @@ async fn dispatch(cli: Cli, settings: &mut Settings) -> Result<i32> {
             };
             commands::jobs(settings, request).await?
         }
+        Command::Order(args) => match args.command {
+            Some(OrderCommand::Place {
+                prompt,
+                model,
+                cap,
+                max_tokens,
+                expires,
+                idempotency_key,
+                json,
+            }) => {
+                let order = commands::PlaceOrder {
+                    prompt,
+                    model,
+                    cap_usd: cap,
+                    max_tokens,
+                    expires_in_seconds: expires,
+                    idempotency_key,
+                    json,
+                };
+                commands::order_place(settings, order).await?
+            }
+            Some(OrderCommand::Cancel { order_id, json }) => {
+                commands::order_cancel(settings, &order_id, json).await?
+            }
+            None => {
+                let request = commands::Orders {
+                    order_id: args.order_id,
+                    status: args.status,
+                    limit: args.limit,
+                    json: args.json,
+                };
+                commands::orders(settings, request).await?
+            }
+        },
         Command::Model(args) => match args.command {
             Some(ModelCommand::Open { search, no_open }) => {
                 commands::model_open(settings, search, !no_open)?

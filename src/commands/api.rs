@@ -135,7 +135,7 @@ fn check_path(path: &str) -> Result<&str> {
 }
 
 /// The body that `-d` names: text, or `@file`, or `@-` for stdin.
-fn read_data(data: &str) -> Result<Vec<u8>> {
+pub(crate) fn read_data(data: &str) -> Result<Vec<u8>> {
     match data.strip_prefix('@') {
         Some("-") => {
             let mut body = vec![];
