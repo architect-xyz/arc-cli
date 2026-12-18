@@ -4,6 +4,13 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.6.0 -- 2026-12-18
+
+### Added
+
+- read the model list of the exchange in OpenCode 2
+
+
 ## 5.5.1 -- 2026-12-13
 
 ### Fixed
