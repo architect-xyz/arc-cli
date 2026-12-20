@@ -1,13 +1,36 @@
-configure = '''(
+configure = '''export ARCHITECT_API_KEY=$ARCHITECT_API_KEY
+(
   set -eu
   opencode_config_dir=~/.config/opencode
   mkdir -p "$opencode_config_dir"
   touch "$opencode_config_dir/opencode.json"
   opencode_config_tmp=$(mktemp "$opencode_config_dir/opencode.json.XXXXXX")
-  trap 'rm -f "$opencode_config_tmp"' EXIT
-  jq --slurpfile current "$opencode_config_dir/opencode.json" '
+  opencode_book=$(mktemp)
+  trap 'rm -f "$opencode_config_tmp" "$opencode_book"' EXIT
+  if ! curl -fsSL "{{origin}}/v1/openrouter/models?feature=tools&contested=true" -H "Authorization: Bearer $ARCHITECT_API_KEY" > "$opencode_book" ||
+    ! jq -e '.data | arrays' "$opencode_book" > /dev/null 2>&1; then
+    echo "warning: could not read the book; OpenCode lists the stable names only" >&2
+    printf '{"data":[]}' > "$opencode_book"
+  fi
+  jq --slurpfile current "$opencode_config_dir/opencode.json" --slurpfile book "$opencode_book" '
+    def per_mtok: (tonumber * 1e12 | round) / 1e6;
     . as $setup | ($current[0] // {}) |
     .provider.architect = $setup.provider.architect |
+    .provider.architect.models += ($book[0].data | map({
+      key: .id,
+      value: ({
+        name,
+        limit: {
+          context: .context_length,
+          output: ((.top_provider.max_completion_tokens // 0) as $max |
+            if $max > 0 and $max < {{output_limit}} then $max else {{output_limit}} end)
+        },
+        headers: { "x-architect-cap-usd": "{{cap_usd:1.00}}" }
+      } + (if .pricing then { cost: ({
+        input: (.pricing.prompt | per_mtok),
+        output: (.pricing.completion | per_mtok)
+      } + (if .pricing.input_cache_read then { cache_read: (.pricing.input_cache_read | per_mtok) } else {} end)) } else {} end))
+    }) | from_entries) |
     ."$schema" //= $setup."$schema"
   ' <<'EOF' > "$opencode_config_tmp"
 {
@@ -20,7 +43,8 @@ configure = '''(
         "baseURL": "{{origin}}/v1",
         "apiKey": "{env:ARCHITECT_API_KEY}",
         "headers": {
-          "X-Title": "OpenCode"
+          "X-Title": "OpenCode",
+          "x-architect-cap-usd": "{{cap_usd:1.00}}"
         }
       },
       "models": {{models}}
