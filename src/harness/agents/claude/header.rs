@@ -136,8 +136,8 @@ mod tests {
         }
         header.announcement = Some(Announcement {
             title: "Trace your jobs".into(),
-            url: "https://inference.ai.exchange/changelog".into(),
-            until: "2027-01-05".parse().unwrap(),
+            url: Some("https://inference.ai.exchange/changelog".into()),
+            until: "2027-01-05".parse().ok(),
         });
         let mut env = Env::default();
         header.set(&mut env, None, "architect.auto");

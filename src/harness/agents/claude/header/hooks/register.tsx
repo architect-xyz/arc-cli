@@ -14,7 +14,7 @@ function shortName(model: string) {
 }
 
 // `arc` checks the text and the address before it sets the variable.
-function announcementOf(text: string | undefined): { title: string; url: string } | null {
+function announcementOf(text: string | undefined): { title: string; url?: string } | null {
   try {
     return text ? JSON.parse(text) : null
   } catch {
@@ -58,7 +58,11 @@ export const register: Register = (on) => {
           <Box marginTop={1} paddingLeft={2}>
             <Text wrap="truncate-end">
               <Text color={BLUE}>✉ </Text>
-              <Link href={announcement.url} label={announcement.title} />
+              {announcement.url ? (
+                <Link href={announcement.url} label={announcement.title} />
+              ) : (
+                <Text>{announcement.title}</Text>
+              )}
             </Text>
           </Box>
         )}

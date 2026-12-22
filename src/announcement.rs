@@ -26,17 +26,21 @@ struct Feed {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Announcement {
     pub title: String,
-    pub url: String,
-    /// The last day that it shows, in UTC.
-    pub until: NaiveDate,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// The last day that it shows, in UTC. Without one, it shows until the
+    /// file no longer holds it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<NaiveDate>,
 }
 
 impl Announcement {
     pub fn is_current(&self, today: NaiveDate) -> bool {
-        today <= self.until
+        self.until.is_none_or(|until| today <= until)
     }
 
     fn check(&self) -> Result<()> {
+        let url = self.url.as_deref().unwrap_or(SITE);
         let plain = |text: &str| !text.chars().any(char::is_control);
         ensure!(!self.title.trim().is_empty(), "the title is empty");
         ensure!(
@@ -44,13 +48,10 @@ impl Announcement {
             "the title has more than {MAX_TITLE} characters"
         );
         ensure!(
-            plain(&self.title) && plain(&self.url),
+            plain(&self.title) && plain(url),
             "the title or the url has a control character"
         );
-        ensure!(
-            self.url.starts_with(SITE),
-            "the url does not start with {SITE}"
-        );
+        ensure!(url.starts_with(SITE), "the url does not start with {SITE}");
         Ok(())
     }
 }
@@ -130,6 +131,16 @@ mod tests {
         ];
         assert_eq!(title(&entries.join(",")).as_deref(), Some("today"));
         assert_eq!(title(""), None);
+    }
+
+    #[test]
+    fn a_title_alone_is_an_entry() {
+        let text = r#"{"announcements":[{"title":"Hello"}]}"#;
+        let found = choose(text, day("2126-12-22")).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_string(&found).unwrap(),
+            r#"{"title":"Hello"}"#
+        );
     }
 
     #[test]
