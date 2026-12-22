@@ -381,12 +381,10 @@ pub fn prepare(settings: &Settings, model: &str, slots: Slots) -> Result<ClaudeH
     Ok(ClaudeHome {
         header: header.map(|folder| Header {
             folder,
-            announcement: settings
-                .config
-                .update_check
-                .as_ref()
-                .and_then(|check| check.announcement.clone())
-                .filter(|a| a.is_current(announcement::today())),
+            announcement: announcement::current(&settings.config).unwrap_or_else(|e| {
+                eprintln!("{} {e:#}", style("note:").yellow().bold());
+                None
+            }),
         }),
         tracks_model: MarkFile::open(&dirs.arc)?.start(&dirs.arc, &settings.path, model, slots)?,
         dir: dirs.arc,

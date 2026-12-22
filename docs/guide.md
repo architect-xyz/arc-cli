@@ -219,6 +219,7 @@ from the prefix `LIQUID_` to `INFERENCE_`. The old names still work, and
 | `INFERENCE_APP_URL`      | The web application, when it is not the domain of the router. |
 | `INFERENCE_CLI_CONFIG`   | The path of the config file. `INFERENCE_CONFIG` still works and prints a note, because the server programs use that name for their own `inference.toml`. |
 | `INFERENCE_UI`           | `tui` or `classic`.                                           |
+| `INFERENCE_ANNOUNCEMENTS_FILE` | A local JSON file to show in place of the announcement of the site, for a test. Each `arc claude` start reads it. |
 | `INFERENCE_NO_ANIMATION` | Set it to skip the wave of the banner.                        |
 | `INFERENCE_TELEMETRY`    | `off` turns the usage events off.                             |
 | `DO_NOT_TRACK`        | Any value turns the usage events off.                         |

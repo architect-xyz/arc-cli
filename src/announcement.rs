@@ -2,13 +2,20 @@
 //! session. The daily check for a newer version reads it, so a start does not
 //! wait for it, and a new announcement shows at a later start.
 
+use crate::config::Config;
+use anyhow::{Context, Result, ensure};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 /// The site that an announcement can link to. The text comes from the network,
 /// so it cannot send a person to another site.
 const SITE: &str = "https://inference.ai.exchange/";
 const MAX_TITLE: usize = 100;
+
+/// A local file to show in place of the announcement of the site, for a test
+/// of a new announcement. Each start reads it.
+const FILE_VARIABLE: &str = "INFERENCE_ANNOUNCEMENTS_FILE";
 
 /// The file `announcements.json` on the site.
 #[derive(Deserialize)]
@@ -29,13 +36,22 @@ impl Announcement {
         today <= self.until
     }
 
-    fn is_safe(&self) -> bool {
+    fn check(&self) -> Result<()> {
         let plain = |text: &str| !text.chars().any(char::is_control);
-        !self.title.trim().is_empty()
-            && self.title.chars().count() <= MAX_TITLE
-            && plain(&self.title)
-            && self.url.starts_with(SITE)
-            && plain(&self.url)
+        ensure!(!self.title.trim().is_empty(), "the title is empty");
+        ensure!(
+            self.title.chars().count() <= MAX_TITLE,
+            "the title has more than {MAX_TITLE} characters"
+        );
+        ensure!(
+            plain(&self.title) && plain(&self.url),
+            "the title or the url has a control character"
+        );
+        ensure!(
+            self.url.starts_with(SITE),
+            "the url does not start with {SITE}"
+        );
+        Ok(())
     }
 }
 
@@ -48,8 +64,37 @@ pub fn choose(text: &str, today: NaiveDate) -> Option<Option<Announcement>> {
         feed.announcements
             .into_iter()
             .filter_map(|entry| serde_json::from_value::<Announcement>(entry).ok())
-            .find(|entry| entry.is_safe() && entry.is_current(today)),
+            .find(|entry| entry.check().is_ok() && entry.is_current(today)),
     )
+}
+
+/// The announcement for a session that starts now: from the local file when
+/// the person names one, else the one that the last daily check saved.
+pub fn current(config: &Config) -> Result<Option<Announcement>> {
+    if let Some(path) = std::env::var_os(FILE_VARIABLE).filter(|path| !path.is_empty()) {
+        let path = Path::new(&path);
+        return from_file(path, today())
+            .with_context(|| format!("cannot use the announcements in {}", path.display()));
+    }
+    let saved = config.update_check.as_ref();
+    Ok(saved
+        .and_then(|check| check.announcement.clone())
+        .filter(|entry| entry.is_current(today())))
+}
+
+/// Reads a local file. A person writes it, so a wrong entry is an error here
+/// and is not skipped.
+fn from_file(path: &Path, today: NaiveDate) -> Result<Option<Announcement>> {
+    let feed: Feed = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    let mut entries = vec![];
+    for (index, entry) in feed.announcements.into_iter().enumerate() {
+        let entry = serde_json::from_value::<Announcement>(entry)
+            .map_err(anyhow::Error::from)
+            .and_then(|entry| entry.check().map(|()| entry))
+            .with_context(|| format!("entry {}", index + 1))?;
+        entries.push(entry);
+    }
+    Ok(entries.into_iter().find(|entry| entry.is_current(today)))
 }
 
 pub fn today() -> NaiveDate {
@@ -103,6 +148,32 @@ mod tests {
                 "{text:?} {url}"
             );
         }
+    }
+
+    #[test]
+    fn a_local_file_says_which_entry_is_wrong() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("announcements.json");
+        let read = |entries: &[String]| {
+            let text = format!(r#"{{"announcements":[{}]}}"#, entries.join(","));
+            std::fs::write(&path, text).unwrap();
+            from_file(&path, day("2026-12-22"))
+                .map(|found| found.map(|entry| entry.title))
+                .map_err(|e| format!("{e:#}"))
+        };
+        let old = entry("old", URL, "2026-12-21");
+        let good = entry("good", URL, "2026-12-22");
+        assert_eq!(read(&[old.clone(), good.clone()]), Ok(Some("good".into())));
+        assert_eq!(read(std::slice::from_ref(&old)), Ok(None));
+        assert_eq!(
+            read(&[good.clone(), entry("a", "https://x.test/", "2027-01-01")]),
+            Err(format!("entry 2: the url does not start with {SITE}"))
+        );
+        assert!(
+            read(&[entry("a", URL, "soon")])
+                .unwrap_err()
+                .starts_with("entry 1: ")
+        );
     }
 
     #[test]
