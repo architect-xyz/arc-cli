@@ -96,6 +96,7 @@ mod tests {
         let shared = root.path().join("plain.json");
         let mut home = ClaudeHome {
             dir: root.path().join("arc"),
+            header: None,
             settings: None,
             tracks_model: false,
         };

@@ -14,6 +14,7 @@
 //! as `arc model` at the end of a session or before a start replaces it.
 
 use crate::config::{Config, Settings, Share};
+use crate::harness::agents::claude::header;
 use crate::ui::interactive;
 use anyhow::{Context, Result};
 use console::style;
@@ -96,6 +97,8 @@ pub struct ClaudeHome {
     /// The settings file of a plain `claude`, for `--settings`, when the
     /// person shares it and it exists.
     pub settings: Option<PathBuf>,
+    /// The folder of the plugin that draws the header, when a person sees it.
+    pub header: Option<PathBuf>,
     /// Whether the start wrote its model in the settings file of `dir`. It does
     /// not write a file that is not plain JSON.
     pub tracks_model: bool,
@@ -360,7 +363,22 @@ pub fn prepare(settings: &Settings, model: &str, slots: Slots) -> Result<ClaudeH
         }
     }
     let plain_settings = dirs.plain.join("settings.json");
+    // The logo of Claude Code is a good header too, so a failure here does not
+    // stop the start.
+    let header = interactive()
+        .then(|| header::write(&dirs.arc))
+        .and_then(|written| {
+            written
+                .inspect_err(|e| {
+                    eprintln!(
+                        "{} cannot write the header of Claude Code: {e:#}",
+                        style("note:").yellow().bold()
+                    );
+                })
+                .ok()
+        });
     Ok(ClaudeHome {
+        header,
         tracks_model: MarkFile::open(&dirs.arc)?.start(&dirs.arc, &settings.path, model, slots)?,
         dir: dirs.arc,
         settings: (shares.contains(&Share::Settings) && plain_settings.is_file())
