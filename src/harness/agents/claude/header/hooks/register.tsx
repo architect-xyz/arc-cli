@@ -1,33 +1,11 @@
 import type { Register } from 'claude-code'
 
-const NAVY = '#2C4170'
 const BLUE = '#3F6FB0'
-const WHITE = '#FFFFFF'
 
-// The mark of `src/menu/banner.rs`: a navy square with a `>_` prompt. Each
-// character of a row is one pixel, and two rows of pixels make one line.
-const MARK = [
-  ' NNNNNNN ',
-  'NNWNNNNNN',
-  'NNNWNNNNN',
-  'NNWNNWWNN',
-  'NNNNNNNNN',
-  ' NNNNNNN ',
-]
-
-const INK: Record<string, string | undefined> = { N: NAVY, W: WHITE }
-
-function pixels(line: number) {
-  const top = MARK[line * 2] ?? ''
-  const bottom = MARK[line * 2 + 1] ?? ''
-  return [...top].map((pixel, column) => {
-    const [upper, lower] = [INK[pixel], INK[bottom[column] ?? ' ']]
-    if (upper === undefined) {
-      return lower === undefined ? { text: ' ' } : { text: '▄', color: lower }
-    }
-    return { text: '▀', color: upper, backgroundColor: lower }
-  })
-}
+// The `>_` prompt of the Architect mark. `#` is a whole cell, drawn as an
+// inverse space. Many terminals draw a block character a little above or below
+// its cell, so the `>` has none, and no cell holds two colors.
+const MARK = ['##      ', '  ##    ', '##  ▄▄▄▄']
 
 // `arc` names a model of the exchange to Claude Code with a prefix, and with
 // `[1m]` for a long window. Neither is part of the name that a person chose.
@@ -59,10 +37,10 @@ export const register: Register = (on) => {
       <Box flexDirection="column">
         <Box flexDirection="row" gap={2}>
           <Box flexDirection="column" flexShrink={0}>
-            {[0, 1, 2].map((line) => (
-              <Text>
-                {pixels(line).map(({ text, ...ink }) => (
-                  <Text {...ink}>{text}</Text>
+            {MARK.map((line) => (
+              <Text color={BLUE}>
+                {line.split(/(#+)/).map((part) => (
+                  <Text inverse={part.startsWith('#')}>{part.replaceAll('#', ' ')}</Text>
                 ))}
               </Text>
             ))}
