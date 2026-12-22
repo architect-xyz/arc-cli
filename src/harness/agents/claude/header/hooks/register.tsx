@@ -1,4 +1,4 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 const BLUE = '#3F6FB0'
 
@@ -13,21 +13,56 @@ function shortName(model: string) {
   return model.replace(/^cc\.anthropic\//, '').replace('[1m]', '').replace(/^architect\./, '')
 }
 
+type Announcement = { title: string; url?: string }
+
+const DISMISS = 'dismiss'
+const DISMISSED = 'dismissed'
+const KEPT = 50
+
+async function dismissed($: EngineInterface): Promise<string[]> {
+  const titles = await $.store.get(DISMISSED)
+  return Array.isArray(titles) ? titles : []
+}
+
+// The announcement of this session, unless the person dismissed its title.
 // `arc` checks the text and the address before it sets the variable.
-function announcementOf(text: string | undefined): { title: string; url?: string } | null {
-  try {
-    return text ? JSON.parse(text) : null
-  } catch {
+async function current($: EngineInterface): Promise<Announcement | null> {
+  const text = await $.env.get('INFERENCE_CLAUDE_ANNOUNCEMENT')
+  if (!text) {
     return null
   }
+  const announcement: Announcement = JSON.parse(text)
+  return (await dismissed($)).includes(announcement.title) ? null : announcement
 }
 
 export const register: Register = (on) => {
+  on('session.start', async ($, e, next) => {
+    if (await current($)) {
+      await $.command.register({
+        name: DISMISS,
+        description: 'Hide the announcement of Architect Inference',
+        immediate: true,
+      })
+    }
+    return next(e)
+  })
+
+  on('command.run', { command: DISMISS }, async ($) => {
+    const announcement = await current($)
+    if (!announcement) {
+      return { text: 'There is no announcement to dismiss.' }
+    }
+    const titles = [...(await dismissed($)), announcement.title]
+    await $.store.set(DISMISSED, titles.slice(-KEPT))
+    $.ui.invalidate('ui.render')
+    return { text: 'Announcement dismissed. A new one will still show.' }
+  })
+
   on('ui.render', { component: 'Welcome' }, async ($, e) => {
     const { Box, Link, Text } = $.ui.resolve(e)
     const { version, model, agent, cwd } = e.props
     const subagent = await $.env.get('INFERENCE_CLAUDE_SUBAGENT')
-    const announcement = announcementOf(await $.env.get('INFERENCE_CLAUDE_ANNOUNCEMENT'))
+    const announcement = await current($)
     const roles = [
       model && shortName(model),
       subagent && `subagents: ${shortName(subagent)}`,
@@ -64,6 +99,9 @@ export const register: Register = (on) => {
                 <Text>{announcement.title}</Text>
               )}
             </Text>
+            <Box flexShrink={0}>
+              <Text dimColor>{` · /${DISMISS} to hide`}</Text>
+            </Box>
           </Box>
         )}
       </Box>
