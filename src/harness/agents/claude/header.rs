@@ -5,6 +5,7 @@
 //! ignores the plugin and draws its own logo.
 
 use super::super::super::env::Env;
+use crate::announcement::Announcement;
 use anyhow::{Context, Result};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,17 @@ const PLUGINS_VARIABLE: &str = "CLAUDE_CODE_PLUGIN_DIRS";
 /// header the main model only.
 const SUBAGENT_VARIABLE: &str = "INFERENCE_CLAUDE_SUBAGENT";
 
+/// The announcement for the plugin, as JSON.
+const ANNOUNCEMENT_VARIABLE: &str = "INFERENCE_CLAUDE_ANNOUNCEMENT";
+
+/// What the header of one session needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Header {
+    /// The folder of the plugin.
+    pub folder: PathBuf,
+    pub announcement: Option<Announcement>,
+}
+
 /// Writes the plugin in the config directory `dir` and returns its folder.
 /// A file that is already right stays, because a running session loads the
 /// plugin again when a file changes.
@@ -51,22 +63,33 @@ pub fn write(dir: &Path) -> Result<PathBuf> {
     Ok(folder)
 }
 
-/// Adds the plugin in `folder` to the plugin folders that the person set in
-/// `current`.
-pub fn set(env: &mut Env, folder: &Path, current: Option<OsString>, subagent: &str) {
-    let theirs = current.iter().flat_map(std::env::split_paths);
-    let folders = theirs
-        .filter(|path| path != folder && !path.as_os_str().is_empty())
-        .chain([folder.to_path_buf()]);
-    // A folder with a `:` in its name cannot be in the list.
-    let Some(list) = std::env::join_paths(folders)
-        .ok()
-        .and_then(|list| list.into_string().ok())
-    else {
-        return;
-    };
-    env.set(PLUGINS_VARIABLE, list);
-    env.set(SUBAGENT_VARIABLE, subagent);
+impl Header {
+    /// Adds the plugin to the plugin folders that the person set in `current`,
+    /// and sets what it shows.
+    pub fn set(&self, env: &mut Env, current: Option<OsString>, subagent: &str) {
+        let folder = &self.folder;
+        let theirs = current.iter().flat_map(std::env::split_paths);
+        let folders = theirs
+            .filter(|path| path != folder && !path.as_os_str().is_empty())
+            .chain([folder.clone()]);
+        // A folder with a `:` in its name cannot be in the list.
+        let Some(list) = std::env::join_paths(folders)
+            .ok()
+            .and_then(|list| list.into_string().ok())
+        else {
+            return;
+        };
+        env.set(PLUGINS_VARIABLE, list);
+        env.set(SUBAGENT_VARIABLE, subagent);
+        match self
+            .announcement
+            .as_ref()
+            .and_then(|a| serde_json::to_string(a).ok())
+        {
+            Some(announcement) => env.set(ANNOUNCEMENT_VARIABLE, announcement),
+            None => env.clear(ANNOUNCEMENT_VARIABLE),
+        }
+    }
 }
 
 /// The plugin folders that the shell sets.
@@ -95,7 +118,10 @@ mod tests {
 
     #[test]
     fn the_header_joins_the_plugin_folders_of_the_person_once() {
-        let folder = Path::new("/h/arc-header");
+        let mut header = Header {
+            folder: "/h/arc-header".into(),
+            announcement: None,
+        };
         for (current, expected) in [
             (None, "/h/arc-header"),
             (Some(""), "/h/arc-header"),
@@ -103,14 +129,23 @@ mod tests {
             (Some("/h/arc-header:/mine"), "/mine:/h/arc-header"),
         ] {
             let mut env = Env::default();
-            set(
-                &mut env,
-                folder,
-                current.map(OsString::from),
-                "architect.auto",
-            );
+            header.set(&mut env, current.map(OsString::from), "architect.auto");
             assert_eq!(env.get(PLUGINS_VARIABLE), Some(expected), "{current:?}");
             assert_eq!(env.get(SUBAGENT_VARIABLE), Some("architect.auto"));
+            assert_eq!(env.get(ANNOUNCEMENT_VARIABLE), None);
         }
+        header.announcement = Some(Announcement {
+            title: "Trace your jobs".into(),
+            url: "https://inference.ai.exchange/changelog".into(),
+            until: "2027-01-05".parse().unwrap(),
+        });
+        let mut env = Env::default();
+        header.set(&mut env, None, "architect.auto");
+        assert_eq!(
+            env.get(ANNOUNCEMENT_VARIABLE),
+            Some(
+                r#"{"title":"Trace your jobs","url":"https://inference.ai.exchange/changelog","until":"2027-01-05"}"#
+            )
+        );
     }
 }

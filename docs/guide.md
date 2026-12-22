@@ -31,7 +31,9 @@ the first command.
 `arc claude` keeps the Claude Code settings, history and `/model` choice of
 its sessions in `~/.config/arc/claude` (an older `~/.config/liquid/claude` stays in use while it is the only one), so a plain `claude` keeps its own.
 The header of a session shows the Architect mark, the main model and the subagent
-model. An older Claude Code, such as 2.1.303, shows its own logo.
+model. An older Claude Code, such as 2.1.303, shows its own logo. An announcement
+of the exchange can show under the header. The daily check for a newer version
+reads it, so `INFERENCE_NO_UPDATE_CHECK=1` stops new ones.
 The first start asks which parts of `~/.claude` to share.
 `arc config claude-share` changes the answer. `arc model --subagent <model>`
 saves the subagent model, and `arc model --auto-mode <model>` saves the model

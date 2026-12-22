@@ -1,5 +1,6 @@
 //! The saved settings and the rules that combine them with the environment.
 
+use crate::announcement::Announcement;
 use crate::api::{Scope, derive_account_url, derive_app_url, normalize_origin};
 use crate::models::filter;
 use crate::models::name;
@@ -182,6 +183,9 @@ pub struct UpdateCheck {
     pub at: u64,
     /// The newest version found. A failed check keeps the previous value.
     pub latest: Option<String>,
+    /// The announcement that the same check found.
+    #[serde(default)]
+    pub announcement: Option<Announcement>,
 }
 
 /// One of the three saved models.

@@ -35,35 +35,55 @@ function shortName(model: string) {
   return model.replace(/^cc\.anthropic\//, '').replace('[1m]', '').replace(/^architect\./, '')
 }
 
+// `arc` checks the text and the address before it sets the variable.
+function announcementOf(text: string | undefined): { title: string; url: string } | null {
+  try {
+    return text ? JSON.parse(text) : null
+  } catch {
+    return null
+  }
+}
+
 export const register: Register = (on) => {
   on('ui.render', { component: 'Welcome' }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Link, Text } = $.ui.resolve(e)
     const { version, model, agent, cwd } = e.props
     const subagent = await $.env.get('INFERENCE_CLAUDE_SUBAGENT')
+    const announcement = announcementOf(await $.env.get('INFERENCE_CLAUDE_ANNOUNCEMENT'))
     const roles = [
       model && shortName(model),
       subagent && `subagents: ${shortName(subagent)}`,
       agent && `@${agent}`,
     ].filter(Boolean)
     return (
-      <Box flexDirection="row" gap={2}>
-        <Box flexDirection="column" flexShrink={0}>
-          {[0, 1, 2].map((line) => (
-            <Text>
-              {pixels(line).map(({ text, ...ink }) => (
-                <Text {...ink}>{text}</Text>
-              ))}
+      <Box flexDirection="column">
+        <Box flexDirection="row" gap={2}>
+          <Box flexDirection="column" flexShrink={0}>
+            {[0, 1, 2].map((line) => (
+              <Text>
+                {pixels(line).map(({ text, ...ink }) => (
+                  <Text {...ink}>{text}</Text>
+                ))}
+              </Text>
+            ))}
+          </Box>
+          <Box flexDirection="column">
+            <Text wrap="truncate-end">
+              <Text bold color={BLUE}>Architect Inference</Text>
+              <Text dimColor>{` · Claude Code v${version}`}</Text>
             </Text>
-          ))}
+            <Text dimColor wrap="truncate-end">{roles.join(' · ')}</Text>
+            <Text dimColor wrap="truncate-middle">{cwd}</Text>
+          </Box>
         </Box>
-        <Box flexDirection="column">
-          <Text wrap="truncate-end">
-            <Text bold color={BLUE}>Architect Inference</Text>
-            <Text dimColor>{` · Claude Code v${version}`}</Text>
-          </Text>
-          <Text dimColor wrap="truncate-end">{roles.join(' · ')}</Text>
-          <Text dimColor wrap="truncate-middle">{cwd}</Text>
-        </Box>
+        {announcement && (
+          <Box marginTop={1} paddingLeft={2}>
+            <Text wrap="truncate-end">
+              <Text color={BLUE}>✉ </Text>
+              <Link href={announcement.url} label={announcement.title} />
+            </Text>
+          </Box>
+        )}
       </Box>
     )
   })
