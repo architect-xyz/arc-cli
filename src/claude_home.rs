@@ -13,8 +13,9 @@
 //! wrote or saved. A value that differs from the mark is a choice, and is saved
 //! as `arc model` at the end of a session or before a start replaces it.
 
+use crate::announcement;
 use crate::config::{Config, Settings, Share};
-use crate::harness::agents::claude::header;
+use crate::harness::agents::claude::header::{self, Header};
 use crate::ui::interactive;
 use anyhow::{Context, Result};
 use console::style;
@@ -97,8 +98,8 @@ pub struct ClaudeHome {
     /// The settings file of a plain `claude`, for `--settings`, when the
     /// person shares it and it exists.
     pub settings: Option<PathBuf>,
-    /// The folder of the plugin that draws the header, when a person sees it.
-    pub header: Option<PathBuf>,
+    /// The header, when a person sees it.
+    pub header: Option<Header>,
     /// Whether the start wrote its model in the settings file of `dir`. It does
     /// not write a file that is not plain JSON.
     pub tracks_model: bool,
@@ -378,7 +379,13 @@ pub fn prepare(settings: &Settings, model: &str, slots: Slots) -> Result<ClaudeH
                 .ok()
         });
     Ok(ClaudeHome {
-        header,
+        header: header.map(|folder| Header {
+            folder,
+            announcement: announcement::current(&settings.config).unwrap_or_else(|e| {
+                eprintln!("{} {e:#}", style("note:").yellow().bold());
+                None
+            }),
+        }),
         tracks_model: MarkFile::open(&dirs.arc)?.start(&dirs.arc, &settings.path, model, slots)?,
         dir: dirs.arc,
         settings: (shares.contains(&Share::Settings) && plain_settings.is_file())

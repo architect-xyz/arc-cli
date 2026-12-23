@@ -1,6 +1,7 @@
 //! `arc`: start coding agents against the Architect Inference exchange, manage
 //! API keys, and sign in with the browser.
 
+mod announcement;
 mod api;
 mod browser;
 mod claude_home;

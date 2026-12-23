@@ -377,9 +377,9 @@ fn plan(launch: &Launch<'_>) -> Plan {
         if let Some(settings) = &home.settings {
             plan.args = vec!["--settings".to_string(), settings.display().to_string()];
         }
-        if let Some(folder) = &home.header {
+        if let Some(header) = &home.header {
             let subagent = launch.subagent_model.unwrap_or(launch.model);
-            header::set(&mut plan.env, folder, header::from_shell(), subagent);
+            header.set(&mut plan.env, header::from_shell(), subagent);
         }
     }
     if launch.add_mcp {
@@ -716,7 +716,10 @@ mod tests {
             tracks_model: true,
         };
         let seen = ClaudeHome {
-            header: Some(unseen.dir.join("arc-header")),
+            header: Some(header::Header {
+                folder: unseen.dir.join("arc-header"),
+                announcement: None,
+            }),
             ..unseen.clone()
         };
         let subagent = |launch: &Launch<'_>| {
