@@ -184,3 +184,13 @@ fn no_other_tool_reads_the_model_settings_of_claude_code() {
         assert_eq!(got.env, expected.env, "{tool}");
     }
 }
+
+#[test]
+fn a_run_without_a_terminal_gets_no_header() {
+    let world = claude();
+    let started = start(&world, &["claude", "-p", "hi"], &[]);
+    for name in ["CLAUDE_CODE_PLUGIN_DIRS", "INFERENCE_CLAUDE_SUBAGENT"] {
+        assert_eq!(started.env.get(name), None, "{name}");
+    }
+    assert!(!world.home().join(".config/arc/claude/arc-header").exists());
+}

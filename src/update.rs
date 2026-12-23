@@ -1,5 +1,6 @@
 //! `arc update`, and the line that says a newer version exists.
 
+use crate::announcement::{self, Announcement};
 use crate::config::{Config, UpdateCheck};
 use crate::ui::Spinner;
 use anyhow::{Context, Result, bail};
@@ -193,12 +194,19 @@ fn replace(exe: &Path, binary: &[u8], origin: &str) -> Result<()> {
     result
 }
 
+/// What a new check found. `None` is an answer that did not come.
+#[derive(Default)]
+struct Fresh {
+    latest: Option<String>,
+    announcement: Option<Option<Announcement>>,
+}
+
 /// Shows the newest version that the last check found. If that check is a day
 /// old or more, a new check runs while the command runs, so it adds no wait to
 /// most commands.
 pub struct Notice {
     saved: Option<String>,
-    refresh: Option<JoinHandle<Option<String>>>,
+    refresh: Option<JoinHandle<Fresh>>,
 }
 
 impl Notice {
@@ -214,7 +222,7 @@ impl Notice {
             return None;
         }
         let check = config.update_check.as_ref();
-        let refresh = due(check.map(|c| c.at), unix_now()).then(|| tokio::spawn(fetch_latest()));
+        let refresh = due(check.map(|c| c.at), unix_now()).then(|| tokio::spawn(fetch()));
         Some(Self {
             saved: check.and_then(|c| c.latest.clone()),
             refresh,
@@ -228,12 +236,15 @@ impl Notice {
         if let Some(task) = self.refresh {
             // A slow check must not hold the command's exit; the next run tries again.
             let fresh = tokio::time::timeout(EXIT_WAIT, task).await;
-            latest = fresh.ok().and_then(Result::ok).flatten().or(latest);
+            let fresh = fresh.ok().and_then(Result::ok).unwrap_or_default();
+            latest = fresh.latest.or(latest);
             // Load the file again, because the command can have changed it.
             if let Ok(mut config) = Config::load(config_path) {
+                let saved = config.update_check.take().and_then(|c| c.announcement);
                 config.update_check = Some(UpdateCheck {
                     at: unix_now(),
                     latest: latest.clone(),
+                    announcement: fresh.announcement.unwrap_or(saved),
                 });
                 let _ = config.save(config_path);
             }
@@ -257,15 +268,19 @@ fn due(last_check: Option<u64>, now: u64) -> bool {
     last_check.is_none_or(|at| at.abs_diff(now) >= DAY)
 }
 
-async fn fetch_latest() -> Option<String> {
-    let http = http(Duration::from_millis(1500)).ok()?;
-    let text = get(&http, &format!("{}/latest.txt", releases_url()))
-        .await
-        .ok()?
-        .text()
-        .await
-        .ok()?;
-    parse(&text).ok().map(|v| v.to_string())
+async fn fetch() -> Fresh {
+    let Ok(http) = http(Duration::from_millis(1500)) else {
+        return Fresh::default();
+    };
+    let read = async |file: &str| {
+        let answer = get(&http, &format!("{}/{file}", releases_url())).await;
+        answer.ok()?.text().await.ok()
+    };
+    let (latest, feed) = tokio::join!(read("latest.txt"), read("announcements.json"));
+    Fresh {
+        latest: latest.and_then(|text| parse(&text).ok().map(|v| v.to_string())),
+        announcement: feed.and_then(|text| announcement::choose(&text, announcement::today())),
+    }
 }
 
 fn unix_now() -> u64 {

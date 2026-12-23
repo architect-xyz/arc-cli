@@ -1,5 +1,6 @@
 //! This file holds the setup guide for Claude Code and the plan that starts it.
 pub(in crate::harness) mod agent_sdk;
+pub mod header;
 mod key_source;
 pub mod order;
 
@@ -376,6 +377,10 @@ fn plan(launch: &Launch<'_>) -> Plan {
         if let Some(settings) = &home.settings {
             plan.args = vec!["--settings".to_string(), settings.display().to_string()];
         }
+        if let Some(header) = &home.header {
+            let subagent = launch.subagent_model.unwrap_or(launch.model);
+            header.set(&mut plan.env, header::from_shell(), subagent);
+        }
     }
     if launch.add_mcp {
         plan.env.set(MCP_KEY_VARIABLE, launch.api_key);
@@ -679,6 +684,7 @@ mod tests {
         let separate = ClaudeHome {
             dir: PathBuf::from("/h/.config/arc/claude"),
             settings: None,
+            header: None,
             tracks_model: true,
         };
         launch.claude_home = Some(&separate);
@@ -698,6 +704,36 @@ mod tests {
             plan(&launch).args[..2],
             ["--settings", "/h/.claude/settings.json"]
         );
+    }
+
+    #[test]
+    fn the_header_gets_the_subagent_model() {
+        let mut launch = launch("claude-opus-5-5", None);
+        let unseen = ClaudeHome {
+            dir: PathBuf::from("/h/.config/arc/claude"),
+            settings: None,
+            header: None,
+            tracks_model: true,
+        };
+        let seen = ClaudeHome {
+            header: Some(header::Header {
+                folder: unseen.dir.join("arc-header"),
+                announcement: None,
+            }),
+            ..unseen.clone()
+        };
+        let subagent = |launch: &Launch<'_>| {
+            let plan = plan(launch);
+            plan.env
+                .get("INFERENCE_CLAUDE_SUBAGENT")
+                .map(str::to_string)
+        };
+        launch.claude_home = Some(&unseen);
+        assert_eq!(subagent(&launch), None, "no person sees the header");
+        launch.claude_home = Some(&seen);
+        assert_eq!(subagent(&launch).as_deref(), Some("claude-opus-5-5"));
+        launch.subagent_model = Some("architect.auto");
+        assert_eq!(subagent(&launch).as_deref(), Some("architect.auto"));
     }
 
     #[test]

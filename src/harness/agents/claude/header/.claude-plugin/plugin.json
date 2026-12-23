@@ -1,0 +1,7 @@
+{
+  "name": "arc-header",
+  "version": "0.1.0",
+  "description": "The header of a Claude Code session that arc starts",
+  "author": { "name": "Architect" },
+  "license": "Apache-2.0"
+}

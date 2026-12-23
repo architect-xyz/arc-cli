@@ -30,6 +30,11 @@ the first command.
 
 `arc claude` keeps the Claude Code settings, history and `/model` choice of
 its sessions in `~/.config/arc/claude` (an older `~/.config/liquid/claude` stays in use while it is the only one), so a plain `claude` keeps its own.
+The header of a session shows the `>_` mark, the main model and the subagent
+model. An older Claude Code, such as 2.1.303, shows its own logo. An announcement
+of the exchange can show under the header. The daily check for a newer version
+reads it, so `INFERENCE_NO_UPDATE_CHECK=1` stops new ones. Run `/dismiss` in the
+session to hide an announcement for good. The next announcement still shows.
 The first start asks which parts of `~/.claude` to share.
 `arc config claude-share` changes the answer. `arc model --subagent <model>`
 saves the subagent model, and `arc model --auto-mode <model>` saves the model
@@ -215,6 +220,7 @@ from the prefix `LIQUID_` to `INFERENCE_`. The old names still work, and
 | `INFERENCE_APP_URL`      | The web application, when it is not the domain of the router. |
 | `INFERENCE_CLI_CONFIG`   | The path of the config file. `INFERENCE_CONFIG` still works and prints a note, because the server programs use that name for their own `inference.toml`. |
 | `INFERENCE_UI`           | `tui` or `classic`.                                           |
+| `INFERENCE_ANNOUNCEMENTS_FILE` | A local JSON file to show in place of the announcement of the site, for a test. Each `arc claude` start reads it. |
 | `INFERENCE_NO_ANIMATION` | Set it to skip the wave of the banner.                        |
 | `INFERENCE_TELEMETRY`    | `off` turns the usage events off.                             |
 | `DO_NOT_TRACK`        | Any value turns the usage events off.                         |
