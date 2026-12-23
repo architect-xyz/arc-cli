@@ -123,4 +123,67 @@ impl Exchange {
         )
         .await
     }
+
+    /// Resting orders, newest first, in one state or in all. The key needs the
+    /// `spend` scope.
+    pub async fn orders(
+        &self,
+        key: &str,
+        status: Option<OrderStatus>,
+        limit: u32,
+        cursor: Option<&str>,
+    ) -> Result<OrderPage> {
+        let mut query = vec![("limit", limit.to_string())];
+        query.extend(status.map(|s| ("status", s.as_str().to_string())));
+        query.extend(cursor.map(|c| ("cursor", c.to_string())));
+        send(
+            self.http
+                .get(format!("{}/v1/orders", self.origin))
+                .query(&query)
+                .bearer_auth(key),
+            "the exchange",
+        )
+        .await
+    }
+
+    /// The whole reply, as for [`Self::job`].
+    pub async fn order(&self, key: &str, order_id: &OrderId) -> Result<serde_json::Value> {
+        send(
+            self.http
+                .get(format!("{}/v1/orders/{order_id}", self.origin))
+                .bearer_auth(key),
+            "the exchange",
+        )
+        .await
+    }
+
+    /// Places a resting order. The exchange holds the cap at once. A repeat of
+    /// `idempotency_key` returns the same order.
+    pub async fn place_order(
+        &self,
+        key: &str,
+        body: &serde_json::Value,
+        idempotency_key: &str,
+    ) -> Result<serde_json::Value> {
+        send(
+            self.http
+                .post(format!("{}/v1/orders", self.origin))
+                .bearer_auth(key)
+                .header("Idempotency-Key", idempotency_key)
+                .json(body),
+            "the exchange",
+        )
+        .await
+    }
+
+    /// Cancels a resting order. The exchange returns its cap to the balance.
+    pub async fn cancel_order(&self, key: &str, order_id: &OrderId) -> Result<serde_json::Value> {
+        send(
+            self.http
+                .post(format!("{}/v1/orders/{order_id}/cancel", self.origin))
+                .bearer_auth(key),
+            "the exchange",
+        )
+        .await
+    }
 }

@@ -1,6 +1,7 @@
 //! The records that the account gateway and the exchange send and receive.
 
 use super::Scope;
+use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 
 /// The reply to the start of a device login.
@@ -443,4 +444,117 @@ pub struct PromptSkipped {
     /// `stored`: an earlier upload has it. `unknown_job`: the job does not
     /// belong to the project.
     pub reason: String,
+}
+
+/// The state of a resting order, as `/v1/orders` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, clap::ValueEnum)]
+#[serde(rename_all = "snake_case")]
+#[value(rename_all = "snake_case")]
+pub enum OrderStatus {
+    /// Waits for an offer at or below the cap
+    Resting,
+    /// Runs on an offer
+    InProgress,
+    Completed,
+    Failed,
+    Cancelled,
+    Expired,
+    /// A state that this version of `arc` does not know.
+    #[serde(other)]
+    #[value(skip)]
+    Unknown,
+}
+
+impl OrderStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Resting => "resting",
+            Self::InProgress => "in_progress",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Expired => "expired",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// A resting order: a chat request that waits for a price. Times are unix
+/// seconds and amounts are nano-USD.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Order {
+    pub id: String,
+    pub status: OrderStatus,
+    pub model: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub cap_nanos: i64,
+    /// The lowest firm cap of the offers for the model, or `None` when no
+    /// offer serves it.
+    pub lowest_cap_nanos: Option<i64>,
+    pub job_id: Option<String>,
+    #[serde(default)]
+    pub attempts: u32,
+    pub ended_at: Option<i64>,
+    pub end: Option<OrderEnd>,
+    /// The answer, in the shape of a chat completion.
+    pub result: Option<serde_json::Value>,
+    pub result_expires_at: Option<i64>,
+    pub result_deleted_at: Option<i64>,
+}
+
+impl Order {
+    /// The text of the first choice of the answer.
+    pub fn answer(&self) -> Option<&str> {
+        self.result
+            .as_ref()?
+            .pointer("/choices/0/message/content")?
+            .as_str()
+    }
+
+    /// Whether the lowest firm cap is at or below the cap of the order. `None`
+    /// when no offer serves the model.
+    pub fn cap_crosses(&self) -> Option<bool> {
+        self.lowest_cap_nanos.map(|lowest| lowest <= self.cap_nanos)
+    }
+}
+
+/// Why an order ended with no answer.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct OrderEnd {
+    pub code: String,
+}
+
+/// One page of orders, newest first. `next_cursor` is absent on the last page.
+#[derive(Debug, Deserialize)]
+pub struct OrderPage {
+    pub data: Vec<Order>,
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+/// The id of an order: `ord_`, then letters or digits. The id goes into a
+/// path, so `arc` refuses other text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderId(String);
+
+impl std::str::FromStr for OrderId {
+    type Err = anyhow::Error;
+
+    fn from_str(raw: &str) -> Result<Self> {
+        let id = raw.trim();
+        ensure!(
+            id.strip_prefix("ord_").is_some_and(
+                |rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric())
+            ),
+            "`{raw}` is not an order id, such as ord_1a2b3c"
+        );
+        Ok(Self(id.to_string()))
+    }
+}
+
+impl std::fmt::Display for OrderId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
 }

@@ -13,6 +13,7 @@ mod keys;
 mod login;
 pub mod mcp;
 mod model;
+mod orders;
 pub mod project;
 pub mod record;
 mod setup;
@@ -32,6 +33,10 @@ pub use login::{BrowserLogin, login_browser, login_key, logout, scope_names};
 pub use model::{
     cap, model_alias, model_apply, model_in, model_open, models, save_alias, saved_message,
     set_model, zdr,
+};
+pub use orders::{
+    DEFAULT_MAX_TOKENS as DEFAULT_ORDER_MAX_TOKENS, Orders, PlaceOrder, cancel as order_cancel,
+    orders, parse_expiry, place as order_place,
 };
 pub use setup::setup;
 pub use workspace::{
@@ -80,6 +85,18 @@ pub(crate) fn explain(e: anyhow::Error) -> anyhow::Error {
         Some("permission_denied") => e.context(
             "you do not have the access that this needs; ask an owner or admin of the workspace",
         ),
+        _ => e,
+    }
+}
+
+/// A refusal of the saved key, in words for the person.
+pub(crate) fn explain_key(e: anyhow::Error) -> anyhow::Error {
+    match e
+        .downcast_ref::<crate::api::ApiError>()
+        .map(|e| e.status.as_u16())
+    {
+        Some(401) => e.context("the exchange did not accept the saved API key: run `arc login` for a new one"),
+        Some(403) => e.context("the saved API key cannot read the account: make one with `arc keys create --scope read`"),
         _ => e,
     }
 }
