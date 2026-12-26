@@ -21,13 +21,13 @@ impl Site<'_> {
         std::fs::write(path, bytes).unwrap();
     }
 
-    /// Releases a version of `compute` that records what it gets.
+    /// Releases a version of `provider` that records what it gets.
     fn release(&self, version: &str, protocol: u32) -> String {
         let script = format!(
-            "#!/bin/sh\necho 'compute {version}'\nfor a in \"$@\"; do echo \"$a\"; done > \"$RECORD/args\"\nenv > \"$RECORD/env\"\nexit 7\n"
+            "#!/bin/sh\necho 'provider {version}'\nfor a in \"$@\"; do echo \"$a\"; done > \"$RECORD/args\"\nenv > \"$RECORD/env\"\nexit 7\n"
         );
-        let archive = archive("arc-compute", script.as_bytes());
-        let path = format!("addons/compute/v{version}/arc-compute.tar.gz");
+        let archive = archive("arc-provider", script.as_bytes());
+        let path = format!("addons/provider/v{version}/arc-provider.tar.gz");
         self.write(&path, &archive);
         let sha256 = hex::encode(Sha256::digest(&archive));
         self.manifest(version, protocol, &path, &sha256);
@@ -41,7 +41,7 @@ impl Site<'_> {
             "assets": { TARGET: { "path": path, "sha256": sha256 } },
         });
         self.write(
-            "addons/compute/latest.json",
+            "addons/provider/latest.json",
             manifest.to_string().as_bytes(),
         );
     }
@@ -88,20 +88,20 @@ fn refused(world: &World, args: &[&str], message: &str) {
 }
 
 fn installed(world: &World) -> PathBuf {
-    world.home().join(".local/share/arc/addons/compute")
+    world.home().join(".local/share/arc/addons/provider")
 }
 
 #[test]
 fn an_enabled_add_on_gets_its_arguments_unchanged_and_the_key() {
     let world = World::new();
     Site(&world).release("0.1.0", 1);
-    ok(&world, &["enable", "compute"]);
+    ok(&world, &["enable", "provider"]);
     assert!(ok(&world, &["enable"]).contains("0.1.0"));
 
-    let typed = ["compute", "--workspace", "x", "--model=y", "--", "-h"];
+    let typed = ["provider", "--workspace", "x", "--model=y", "--", "-h"];
     let output = arc(&world, &typed);
     assert_eq!(output.status.code(), Some(7), "{}", stderr(&output));
-    assert_eq!(output.stdout, b"compute 0.1.0\n");
+    assert_eq!(output.stdout, b"provider 0.1.0\n");
     assert_eq!(world.args(), typed[1..]);
     assert_eq!(world.tool_env("ARCHITECT_API_KEY").unwrap(), "sk-test");
     assert_eq!(
@@ -115,11 +115,11 @@ fn an_enabled_add_on_gets_its_arguments_unchanged_and_the_key() {
 fn an_add_on_starts_without_a_key_for_help_and_before_a_sign_in() {
     let world = World::new();
     Site(&world).release("0.1.0", 1);
-    ok(&world, &["enable", "compute"]);
-    assert_eq!(arc(&world, &["compute", "--help"]).status.code(), Some(7));
+    ok(&world, &["enable", "provider"]);
+    assert_eq!(arc(&world, &["provider", "--help"]).status.code(), Some(7));
     assert_eq!(world.tool_env("ARCHITECT_API_KEY"), None);
 
-    let status = command(&world, &["compute", "login"])
+    let status = command(&world, &["provider", "login"])
         .env_remove("ARCHITECT_API_KEY")
         .status()
         .unwrap();
@@ -130,38 +130,38 @@ fn an_add_on_starts_without_a_key_for_help_and_before_a_sign_in() {
 #[test]
 fn an_add_on_that_is_not_enabled_does_not_run_from_the_path() {
     let world = World::new();
-    world.fake_tool("arc-compute");
-    refused(&world, &["compute"], "run `arc enable compute`");
+    world.fake_tool("arc-provider");
+    refused(&world, &["provider"], "run `arc enable provider`");
     assert!(!Path::new(&world.home().join("record/args")).exists());
 
     Site(&world).release("0.1.0", 1);
-    ok(&world, &["enable", "compute"]);
+    ok(&world, &["enable", "provider"]);
     let record = installed(&world).join("installed.json");
     std::fs::write(record, r#"{"version":"0.1.0","protocol":0}"#).unwrap();
-    refused(&world, &["compute"], "does not work with this arc");
+    refused(&world, &["provider"], "does not work with this arc");
 
-    ok(&world, &["disable", "compute"]);
+    ok(&world, &["disable", "provider"]);
     assert!(!installed(&world).exists());
-    refused(&world, &["compute"], "run `arc enable compute`");
-    assert!(ok(&world, &["disable", "compute"]).contains("not enabled"));
+    refused(&world, &["provider"], "run `arc enable provider`");
+    assert!(ok(&world, &["disable", "provider"]).contains("not enabled"));
 }
 
 #[test]
 fn a_download_that_is_not_right_installs_nothing() {
     let world = World::new();
     let site = Site(&world);
-    refused(&world, &["enable", "compute"], "has no release yet");
-    site.write("addons/compute/latest.json", b"<!doctype html>");
-    refused(&world, &["enable", "compute"], "has no release yet");
+    refused(&world, &["enable", "provider"], "has no release yet");
+    site.write("addons/provider/latest.json", b"<!doctype html>");
+    refused(&world, &["enable", "provider"], "has no release yet");
 
     let path = site.release("0.1.0", 2);
-    refused(&world, &["enable", "compute"], "needs a newer arc");
+    refused(&world, &["enable", "provider"], "needs a newer arc");
     site.manifest("0.1.0", 0, &path, "");
-    refused(&world, &["enable", "compute"], "no release for this arc");
+    refused(&world, &["enable", "provider"], "no release for this arc");
     site.manifest("0.1.0", 1, &path, &"0".repeat(64));
-    refused(&world, &["enable", "compute"], "checksum");
+    refused(&world, &["enable", "provider"], "checksum");
     site.manifest("../../x", 1, &path, &"0".repeat(64));
-    refused(&world, &["enable", "compute"], "is not a version");
+    refused(&world, &["enable", "provider"], "is not a version");
     assert!(!installed(&world).exists());
 }
 
@@ -174,14 +174,14 @@ fn update_replaces_an_enabled_add_on_and_adds_no_other() {
     ok(&world, &["update"]);
     assert!(!installed(&world).exists());
 
-    ok(&world, &["enable", "compute"]);
+    ok(&world, &["enable", "provider"]);
     site.release("0.2.0", 1);
     ok(&world, &["update"]);
-    assert_eq!(arc(&world, &["compute"]).stdout, b"compute 0.2.0\n");
+    assert_eq!(arc(&world, &["provider"]).stdout, b"provider 0.2.0\n");
 
     site.release("0.3.0", 2);
-    refused(&world, &["update"], "cannot update compute");
-    assert_eq!(arc(&world, &["compute"]).stdout, b"compute 0.2.0\n");
+    refused(&world, &["update"], "cannot update provider");
+    assert_eq!(arc(&world, &["provider"]).stdout, b"provider 0.2.0\n");
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn a_new_arc_updates_the_add_ons() {
     let world = World::new();
     let site = Site(&world);
     site.release("0.1.0", 1);
-    ok(&world, &["enable", "compute"]);
+    ok(&world, &["enable", "provider"]);
 
     let new = archive(
         "arc",

@@ -28,23 +28,20 @@ const PROTOCOL_VAR: &str = "INFERENCE_ADDON_PROTOCOL";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Addon {
-    Compute,
     Provider,
 }
 
 impl Addon {
-    pub const ALL: [Self; 2] = [Self::Compute, Self::Provider];
+    pub const ALL: [Self; 1] = [Self::Provider];
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Compute => "compute",
             Self::Provider => "provider",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
-            Self::Compute => "Commands for Architect Compute",
             Self::Provider => "Commands for a provider, a seller of inference",
         }
     }
@@ -357,8 +354,8 @@ mod tests {
     fn an_install_replaces_the_old_version_and_a_lost_program_is_not_enabled() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store {
-            addon: Addon::Compute,
-            dir: dir.path().join("compute"),
+            addon: Addon::Provider,
+            dir: dir.path().join("provider"),
         };
         assert_eq!(store.installed(), None);
         for version in ["0.1.0", "0.2.0"] {
@@ -370,7 +367,7 @@ mod tests {
             assert_eq!(store.installed(), Some(installed));
         }
         assert_eq!(fs::read_dir(&store.dir).unwrap().count(), 2);
-        fs::remove_file(store.dir.join("arc-compute-0.2.0")).unwrap();
+        fs::remove_file(store.dir.join("arc-provider-0.2.0")).unwrap();
         assert_eq!(store.installed(), None);
     }
 }

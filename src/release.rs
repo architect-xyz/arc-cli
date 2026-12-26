@@ -142,7 +142,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let exe = dir.path().join("arc");
         fs::write(&exe, b"old").unwrap();
-        assert!(unpack(&archive(), "arc-compute").is_err());
+        assert!(unpack(&archive(), "arc-provider").is_err());
         place(&exe, &unpack(&archive(), "arc").unwrap()).unwrap();
         assert_eq!(fs::read(&exe).unwrap(), b"new");
         assert_eq!(

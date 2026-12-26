@@ -54,7 +54,7 @@ package. `src/addons.rs` holds the list of the add-ons.
   "protocol": 1,
   "assets": {
     "aarch64-apple-darwin": {
-      "path": "addons/compute/v0.1.0/arc-compute-0.1.0-aarch64-apple-darwin.tar.gz",
+      "path": "addons/provider/v0.1.0/arc-provider-0.1.0-aarch64-apple-darwin.tar.gz",
       "sha256": "<the SHA-256 of the archive>"
     }
   }

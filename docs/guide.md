@@ -175,13 +175,13 @@ against your cap. It does this at a terminal only.
 ## Add-ons
 
 An add-on is a separate program with its own command. `arc` does not include
-it, so `arc` stays small. The add-ons are `compute` and `provider`.
+it, so `arc` stays small. The only add-on is `provider`.
 
 ```bash
 arc enable             # list the add-ons and their versions
-arc enable compute     # download the add-on
-arc compute --help     # run it
-arc disable compute    # remove it
+arc enable provider    # download the add-on
+arc provider --help    # run it
+arc disable provider   # remove it
 ```
 
 - `arc` downloads an add-on only when you run `arc enable`. A project file
@@ -191,7 +191,7 @@ arc disable compute    # remove it
   `~/.local/share/arc/addons/`. `arc` starts an add-on only from there, and
   never from `PATH`.
 - Each argument after the name goes to the add-on unchanged. Put a flag of
-  `arc` before the name: `arc --workspace acme compute`.
+  `arc` before the name: `arc --workspace acme provider`.
 - The add-on gets an API key in its environment only, as a coding agent does.
 - `arc update` also updates the add-ons that you enabled.
 

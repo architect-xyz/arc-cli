@@ -410,9 +410,9 @@ Examples:\n  arc opencode kimi\n  arc opencode kimi/auto\n  arc opencode kimi ru
         #[arg(long, hide = true)]
         addons_only: bool,
     },
-    /// Download an add-on and turn its command on: `arc enable compute`
+    /// Download an add-on and turn its command on: `arc enable provider`
     #[command(
-        after_help = "Examples:\n  arc enable             list the add-ons\n  arc enable compute     then run `arc compute --help`\n  arc enable provider\n  arc disable compute"
+        after_help = "Examples:\n  arc enable             list the add-ons\n  arc enable provider    then run `arc provider --help`\n  arc disable provider"
     )]
     Enable {
         /// Omit to list the add-ons
@@ -996,7 +996,7 @@ mod tests {
         assert_eq!(commands, sorted);
         assert!(commands.contains(&"login".to_string()));
         assert_eq!(section("Integrations:"), ["claude", "codex", "opencode"]);
-        assert_eq!(section("Add-ons"), ["compute", "provider"]);
+        assert_eq!(section("Add-ons"), ["provider"]);
     }
 
     fn telemetry_of(argv: &[&str]) -> (&'static str, Option<&'static str>) {
@@ -1031,12 +1031,12 @@ mod tests {
         );
         assert_eq!(telemetry_of(&["arc", "goose"]), ("external", Some("goose")));
         assert_eq!(
-            telemetry_of(&["arc", "enable", "compute"]),
+            telemetry_of(&["arc", "enable", "provider"]),
             ("addon.enable", None)
         );
         assert_eq!(
-            telemetry_of(&["arc", "compute", "my-secret-project"]),
-            ("compute", None)
+            telemetry_of(&["arc", "provider", "my-secret-project"]),
+            ("provider", None)
         );
     }
 
