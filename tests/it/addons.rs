@@ -1,0 +1,224 @@
+//! `arc enable`, the start of an add-on, and `arc update` for add-ons.
+
+use crate::support::World;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+const TARGET: &str = env!("INFERENCE_TARGET");
+
+/// A folder of release files. The fake exchange serves it at `/cli`.
+struct Site<'a>(&'a World);
+
+impl Site<'_> {
+    fn dir(&self) -> PathBuf {
+        self.0.folder("site/cli")
+    }
+
+    fn write(&self, path: &str, bytes: &[u8]) {
+        let path = self.dir().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    /// Releases a version of `compute` that records what it gets.
+    fn release(&self, version: &str, protocol: u32) -> String {
+        let script = format!(
+            "#!/bin/sh\necho 'compute {version}'\nfor a in \"$@\"; do echo \"$a\"; done > \"$RECORD/args\"\nenv > \"$RECORD/env\"\nexit 7\n"
+        );
+        let archive = archive("arc-compute", script.as_bytes());
+        let path = format!("addons/compute/v{version}/arc-compute.tar.gz");
+        self.write(&path, &archive);
+        let sha256 = hex::encode(Sha256::digest(&archive));
+        self.manifest(version, protocol, &path, &sha256);
+        path
+    }
+
+    fn manifest(&self, version: &str, protocol: u32, path: &str, sha256: &str) {
+        let manifest = serde_json::json!({
+            "version": version,
+            "protocol": protocol,
+            "assets": { TARGET: { "path": path, "sha256": sha256 } },
+        });
+        self.write(
+            "addons/compute/latest.json",
+            manifest.to_string().as_bytes(),
+        );
+    }
+}
+
+fn archive(name: &str, contents: &[u8]) -> Vec<u8> {
+    let gz = flate2::write::GzEncoder::new(vec![], flate2::Compression::fast());
+    let mut tar = tar::Builder::new(gz);
+    let mut header = tar::Header::new_gnu();
+    header.set_size(contents.len() as u64);
+    header.set_mode(0o755);
+    header.set_cksum();
+    tar.append_data(&mut header, name, contents).unwrap();
+    tar.into_inner().unwrap().finish().unwrap()
+}
+
+fn command(world: &World, args: &[&str]) -> Command {
+    let mut command = world.arc();
+    command
+        .env("INFERENCE_CLI_URL", format!("{}/cli", world.base_url))
+        .stdin(Stdio::null())
+        .args(args);
+    command
+}
+
+fn arc(world: &World, args: &[&str]) -> Output {
+    command(world, args).output().unwrap()
+}
+
+fn ok(world: &World, args: &[&str]) -> String {
+    let output = arc(world, args);
+    assert!(output.status.success(), "{args:?}: {}", stderr(&output));
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn refused(world: &World, args: &[&str], message: &str) {
+    let output = arc(world, args);
+    assert_eq!(output.status.code(), Some(1), "{args:?}");
+    assert!(stderr(&output).contains(message), "{}", stderr(&output));
+}
+
+fn installed(world: &World) -> PathBuf {
+    world.home().join(".local/share/arc/addons/compute")
+}
+
+#[test]
+fn an_enabled_add_on_gets_its_arguments_unchanged_and_the_key() {
+    let world = World::new();
+    Site(&world).release("0.1.0", 1);
+    ok(&world, &["enable", "compute"]);
+    assert!(ok(&world, &["enable"]).contains("0.1.0"));
+
+    let typed = ["compute", "--workspace", "x", "--model=y", "--", "-h"];
+    let output = arc(&world, &typed);
+    assert_eq!(output.status.code(), Some(7), "{}", stderr(&output));
+    assert_eq!(output.stdout, b"compute 0.1.0\n");
+    assert_eq!(world.args(), typed[1..]);
+    assert_eq!(world.tool_env("ARCHITECT_API_KEY").unwrap(), "sk-test");
+    assert_eq!(
+        world.tool_env("ARCHITECT_BASE_URL").unwrap(),
+        world.base_url
+    );
+    assert_eq!(world.tool_env("INFERENCE_ADDON_PROTOCOL").unwrap(), "1");
+}
+
+#[test]
+fn an_add_on_starts_without_a_key_for_help_and_before_a_sign_in() {
+    let world = World::new();
+    Site(&world).release("0.1.0", 1);
+    ok(&world, &["enable", "compute"]);
+    assert_eq!(arc(&world, &["compute", "--help"]).status.code(), Some(7));
+    assert_eq!(world.tool_env("ARCHITECT_API_KEY"), None);
+
+    let status = command(&world, &["compute", "login"])
+        .env_remove("ARCHITECT_API_KEY")
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(7));
+    assert_eq!(world.tool_env("ARCHITECT_API_KEY"), None);
+}
+
+#[test]
+fn an_add_on_that_is_not_enabled_does_not_run_from_the_path() {
+    let world = World::new();
+    world.fake_tool("arc-compute");
+    refused(&world, &["compute"], "run `arc enable compute`");
+    assert!(!Path::new(&world.home().join("record/args")).exists());
+
+    Site(&world).release("0.1.0", 1);
+    ok(&world, &["enable", "compute"]);
+    let record = installed(&world).join("installed.json");
+    std::fs::write(record, r#"{"version":"0.1.0","protocol":0}"#).unwrap();
+    refused(&world, &["compute"], "does not work with this arc");
+
+    ok(&world, &["disable", "compute"]);
+    assert!(!installed(&world).exists());
+    refused(&world, &["compute"], "run `arc enable compute`");
+    assert!(ok(&world, &["disable", "compute"]).contains("not enabled"));
+}
+
+#[test]
+fn a_download_that_is_not_right_installs_nothing() {
+    let world = World::new();
+    let site = Site(&world);
+    refused(&world, &["enable", "compute"], "has no release yet");
+    site.write("addons/compute/latest.json", b"<!doctype html>");
+    refused(&world, &["enable", "compute"], "has no release yet");
+
+    let path = site.release("0.1.0", 2);
+    refused(&world, &["enable", "compute"], "needs a newer arc");
+    site.manifest("0.1.0", 0, &path, "");
+    refused(&world, &["enable", "compute"], "no release for this arc");
+    site.manifest("0.1.0", 1, &path, &"0".repeat(64));
+    refused(&world, &["enable", "compute"], "checksum");
+    site.manifest("../../x", 1, &path, &"0".repeat(64));
+    refused(&world, &["enable", "compute"], "is not a version");
+    assert!(!installed(&world).exists());
+}
+
+#[test]
+fn update_replaces_an_enabled_add_on_and_adds_no_other() {
+    let world = World::new();
+    let site = Site(&world);
+    site.write("latest.json", br#"{"version":"0.0.1","assets":{}}"#);
+    site.release("0.1.0", 1);
+    ok(&world, &["update"]);
+    assert!(!installed(&world).exists());
+
+    ok(&world, &["enable", "compute"]);
+    site.release("0.2.0", 1);
+    ok(&world, &["update"]);
+    assert_eq!(arc(&world, &["compute"]).stdout, b"compute 0.2.0\n");
+
+    site.release("0.3.0", 2);
+    refused(&world, &["update"], "cannot update compute");
+    assert_eq!(arc(&world, &["compute"]).stdout, b"compute 0.2.0\n");
+}
+
+#[test]
+fn a_new_arc_updates_the_add_ons() {
+    let world = World::new();
+    let site = Site(&world);
+    site.release("0.1.0", 1);
+    ok(&world, &["enable", "compute"]);
+
+    let new = archive(
+        "arc",
+        b"#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > \"$RECORD/args\"\n",
+    );
+    site.write("arc.tar.gz", &new);
+    let manifest = serde_json::json!({
+        "version": "999.0.0",
+        "assets": { TARGET: {
+            "path": "arc.tar.gz",
+            "sha256": hex::encode(Sha256::digest(&new)),
+        }},
+    });
+    site.write("latest.json", manifest.to_string().as_bytes());
+
+    // `arc update` replaces its own file, so it runs from a copy.
+    let copy = world.home().join("arc-copy");
+    std::fs::copy(env!("CARGO_BIN_EXE_arc"), &copy).unwrap();
+    let output = Command::new(&copy)
+        .arg("update")
+        .current_dir(world.home())
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("ARCHITECT_BASE_URL", &world.base_url)
+        .env("HOME", world.home())
+        .env("RECORD", world.home().join("record"))
+        .env("INFERENCE_CLI_URL", format!("{}/cli", world.base_url))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(world.args(), ["update", "--addons-only"]);
+}

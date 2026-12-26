@@ -123,7 +123,8 @@ exits.
 | `arc record --prompts`, `record status`, `record review`, `record publish`, `record off`, `record forget` | Record the prompts of a project on this computer. See [Recording prompts](#recording-prompts). |
 | `arc trust`                                     | Allow what this project's `.arc/config.toml` asks for: a setup command, a pinned workspace. `--revoke` takes it back. |
 | `arc telemetry`                                 | Turn the anonymous usage events on or off.                       |
-| `arc update`                                    | Replace `arc` with the newest version.                        |
+| `arc enable [add-on]`, `disable <add-on>`       | Download an add-on, or remove it. With no name, list the add-ons. See [Add-ons](#add-ons). |
+| `arc update`                                    | Replace `arc` and its add-ons with the newest versions.          |
 
 Run `arc --help` or `arc <command> --help` for every flag. Any argument
 that `arc` does not use goes to the agent unchanged:
@@ -170,6 +171,29 @@ exchange setup.
 When a tool that `arc` started ends, `arc` prints what the exchange
 settled during the session: the requests, the charge, and the largest charge
 against your cap. It does this at a terminal only.
+
+## Add-ons
+
+An add-on is a separate program with its own command. `arc` does not include
+it, so `arc` stays small. The add-ons are `compute` and `provider`.
+
+```bash
+arc enable             # list the add-ons and their versions
+arc enable compute     # download the add-on
+arc compute --help     # run it
+arc disable compute    # remove it
+```
+
+- `arc` downloads an add-on only when you run `arc enable`. A project file
+  cannot enable one. If an add-on has no release yet, `arc enable` says so.
+- `arc` checks the SHA-256 checksum of the download before it installs the add-on.
+- The files are in `$XDG_DATA_HOME/arc/addons/`, or in
+  `~/.local/share/arc/addons/`. `arc` starts an add-on only from there, and
+  never from `PATH`.
+- Each argument after the name goes to the add-on unchanged. Put a flag of
+  `arc` before the name: `arc --workspace acme compute`.
+- The add-on gets an API key in its environment only, as a coding agent does.
+- `arc update` also updates the add-ons that you enabled.
 
 ## Desktop apps
 
