@@ -1,89 +1,77 @@
 //! `arc update`, and the line that says a newer version exists.
 
+use crate::addons;
 use crate::announcement::{self, Announcement};
 use crate::config::{Config, UpdateCheck};
+use crate::release::{self, Assets, TARGET, get, parse};
 use crate::ui::Spinner;
 use anyhow::{Context, Result, bail};
 use console::style;
 use semver::Version;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{IsTerminal, Read};
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::io::IsTerminal;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::task::JoinHandle;
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
-const TARGET: &str = env!("INFERENCE_TARGET");
 const DAY: u64 = 24 * 3600;
 
 #[derive(Deserialize)]
 struct Release {
     version: String,
-    assets: BTreeMap<String, Asset>,
+    assets: Assets,
     /// The CLI's changes in each release, by version.
     #[serde(default)]
     changes: BTreeMap<String, Vec<String>>,
 }
 
-#[derive(Deserialize)]
-struct Asset {
-    path: String,
-    sha256: String,
-}
-
-/// The installer reads the same variable.
-fn releases_url() -> String {
-    std::env::var("INFERENCE_CLI_URL").map_or_else(
-        |_| "https://inference.ai.exchange/cli".into(),
-        |url| url.trim_end_matches('/').into(),
-    )
-}
-
-fn parse(version: &str) -> Result<Version> {
-    let version = version.trim();
-    Version::parse(version.strip_prefix('v').unwrap_or(version))
-        .with_context(|| format!("{version:?} is not a version"))
-}
-
-fn http(timeout: Duration) -> Result<reqwest::Client> {
-    Ok(reqwest::Client::builder()
-        .user_agent(concat!("arc-cli/", env!("CARGO_PKG_VERSION")))
-        .timeout(timeout)
-        .build()?)
-}
-
-async fn get(http: &reqwest::Client, url: &str) -> Result<reqwest::Response> {
-    http.get(url)
-        .send()
+/// Updates `arc`, then the add-ons. The new `arc` updates them, because a new
+/// add-on can need it.
+pub async fn run(addons_only: bool) -> Result<()> {
+    if addons_only {
+        return addons::update_enabled().await;
+    }
+    let Some(exe) = update_arc().await? else {
+        return addons::update_enabled().await;
+    };
+    if !addons::any_enabled() {
+        return Ok(());
+    }
+    let status = tokio::process::Command::new(&exe)
+        .args(["update", "--addons-only"])
+        .status()
         .await
-        .and_then(reqwest::Response::error_for_status)
-        .with_context(|| format!("cannot download {url}"))
+        .with_context(|| format!("cannot start {}", exe.display()))?;
+    if !status.success() {
+        bail!("arc is updated, but an add-on is not. Run `arc update` to try again.");
+    }
+    Ok(())
 }
 
-pub async fn run() -> Result<()> {
-    let origin = releases_url();
-    let http = http(Duration::from_secs(300))?;
+/// Returns the path of the new `arc`, or `None` when `arc` is up to date.
+async fn update_arc() -> Result<Option<PathBuf>> {
+    let origin = release::origin();
+    let http = release::http(release::DOWNLOAD_TIMEOUT)?;
     println!();
     let spinner = Spinner::start("checking for a new version");
-    let release: Release = get(&http, &format!("{origin}/latest.json"))
+    let newest: Release = get(&http, &format!("{origin}/latest.json"))
         .await?
         .json()
         .await?;
     drop(spinner);
-    let (current, latest) = (parse(CURRENT)?, parse(&release.version)?);
+    let (current, latest) = (parse(CURRENT)?, parse(&newest.version)?);
     if latest <= current {
         println!(
             "  {} arc {} is up to date\n",
             style("✓").green().bold(),
             style(&current).bold()
         );
-        return Ok(());
+        return Ok(None);
     }
-    let asset = release.assets.get(TARGET).with_context(|| {
+    let asset = newest.assets.get(TARGET).with_context(|| {
         format!(
             "arc has no build for {TARGET}. See {origin}/install.sh for the systems it supports."
         )
@@ -91,18 +79,8 @@ pub async fn run() -> Result<()> {
     let exe = std::env::current_exe()
         .and_then(fs::canonicalize)
         .context("cannot find the path of arc")?;
-    let spinner = Spinner::start(format!("downloading arc {latest}"));
-    let archive = get(&http, &format!("{origin}/{}", asset.path))
-        .await?
-        .bytes()
-        .await?;
-    spinner.finish(format!(
-        "downloaded arc {latest} {}",
-        style(format!("· {:.1} MB · {TARGET}", archive.len() as f64 / 1e6)).dim()
-    ));
-    verify(&archive, &asset.sha256)?;
-    eprintln!("  {} checksum verified", style("✓").green());
-    replace(&exe, &unpack(&archive)?, &origin)?;
+    let binary = release::download(&http, asset, "arc", &format!("arc {latest}")).await?;
+    replace(&exe, &binary, &origin)?;
     eprintln!(
         "  {} installed {}",
         style("✓").green(),
@@ -115,7 +93,7 @@ pub async fn run() -> Result<()> {
         style("→").dim(),
         style(&latest).green().bold()
     );
-    let notes = notes(&release.changes, &current, &latest);
+    let notes = notes(&newest.changes, &current, &latest);
     if !notes.is_empty() {
         println!("  {}", style("What's new").bold());
         for line in notes.iter().take(NOTES) {
@@ -129,7 +107,7 @@ pub async fn run() -> Result<()> {
         }
         println!();
     }
-    Ok(())
+    Ok(Some(exe))
 }
 
 /// The maximum number of notes that `update` shows. It counts the rest.
@@ -153,45 +131,16 @@ fn notes(
         .collect()
 }
 
-fn verify(archive: &[u8], sha256: &str) -> Result<()> {
-    if hex::encode(Sha256::digest(archive)) != sha256 {
-        bail!("the download does not match its checksum. Nothing was installed.");
-    }
-    Ok(())
-}
-
-fn unpack(archive: &[u8]) -> Result<Vec<u8>> {
-    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
-    for entry in tar.entries()? {
-        let mut entry = entry?;
-        if entry.path()?.file_name().is_some_and(|name| name == "arc") {
-            let mut binary = vec![];
-            entry.read_to_end(&mut binary)?;
-            return Ok(binary);
-        }
-    }
-    bail!("the download has no file named arc")
-}
-
-/// The temporary file is in the same directory as `exe` because a rename is
-/// atomic only within one file system. If a step fails, the old binary stays.
 fn replace(exe: &Path, binary: &[u8], origin: &str) -> Result<()> {
     let dir = exe.parent().context("the path of arc has no directory")?;
-    let tmp = dir.join(format!(".arc-update-{}", std::process::id()));
-    if let Err(e) = fs::write(&tmp, binary) {
+    if let Err(e) = release::place(exe, binary) {
         bail!(
             "cannot write to {dir}: {e}. Run this command instead:\n  \
              curl -fsSL {origin}/install.sh | sudo INFERENCE_INSTALL_DIR={dir} bash",
             dir = dir.display()
         );
     }
-    let result = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
-        .and_then(|()| fs::rename(&tmp, exe))
-        .with_context(|| format!("cannot replace {}", exe.display()));
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    result
+    Ok(())
 }
 
 /// What a new check found. `None` is an answer that did not come.
@@ -269,11 +218,11 @@ fn due(last_check: Option<u64>, now: u64) -> bool {
 }
 
 async fn fetch() -> Fresh {
-    let Ok(http) = http(Duration::from_millis(1500)) else {
+    let Ok(http) = release::http(Duration::from_millis(1500)) else {
         return Fresh::default();
     };
     let read = async |file: &str| {
-        let answer = get(&http, &format!("{}/{file}", releases_url())).await;
+        let answer = get(&http, &format!("{}/{file}", release::origin())).await;
         answer.ok()?.text().await.ok()
     };
     let (latest, feed) = tokio::join!(read("latest.txt"), read("announcements.json"));
@@ -317,36 +266,5 @@ mod tests {
             &parse("1.14.0").unwrap(),
         );
         assert_eq!(notes, ["1.14.0", "1.13.0"]);
-    }
-
-    fn archive() -> Vec<u8> {
-        let gz = flate2::write::GzEncoder::new(vec![], flate2::Compression::fast());
-        let mut tar = tar::Builder::new(gz);
-        let mut header = tar::Header::new_gnu();
-        header.set_size(3);
-        header.set_cksum();
-        tar.append_data(&mut header, "arc", &b"new"[..]).unwrap();
-        tar.into_inner().unwrap().finish().unwrap()
-    }
-
-    #[test]
-    fn a_wrong_checksum_is_refused() {
-        let archive = archive();
-        assert!(verify(&archive, &hex::encode(Sha256::digest(&archive))).is_ok());
-        assert!(verify(&archive, &"0".repeat(64)).is_err());
-    }
-
-    #[test]
-    fn unpack_and_replace_install_the_binary() {
-        let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("arc");
-        fs::write(&exe, b"old").unwrap();
-        replace(&exe, &unpack(&archive()).unwrap(), "https://x").unwrap();
-        assert_eq!(fs::read(&exe).unwrap(), b"new");
-        assert_eq!(
-            fs::metadata(&exe).unwrap().permissions().mode() & 0o777,
-            0o755
-        );
-        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }

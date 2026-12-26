@@ -1,6 +1,7 @@
 //! `arc`: start coding agents against the Architect Inference exchange, manage
 //! API keys, and sign in with the browser.
 
+mod addons;
 mod announcement;
 mod api;
 mod browser;
@@ -17,6 +18,7 @@ mod menu;
 mod models;
 mod options;
 mod record;
+mod release;
 mod rules;
 mod session;
 mod telemetry;
@@ -27,6 +29,7 @@ mod ui;
 mod update;
 mod worktree;
 
+use addons::Addon;
 use anyhow::Result;
 use clap::Parser;
 use cli::{
@@ -411,9 +414,15 @@ async fn dispatch(cli: Cli, settings: &mut Settings) -> Result<i32> {
             Some(TelemetryAction::Off) => telemetry::set(settings, false)?,
             Some(TelemetryAction::Status) | None => telemetry::status(settings),
         },
-        Command::Update => update::run().await?,
+        Command::Enable { addon: None } => addons::list()?,
+        Command::Enable { addon: Some(addon) } => addons::enable(addon).await?,
+        Command::Disable { addon } => addons::disable(addon)?,
+        Command::Update { addons_only } => update::run(addons_only).await?,
         Command::External(words) => {
             let (name, rest) = words.split_first().expect("clap gives at least the name");
+            if let Some(addon) = Addon::find(name) {
+                return addons::run(settings, addon, rest).await;
+            }
             let tool = launch::find_tool(name)
                 .map_err(|e| anyhow::anyhow!("{e}\nSee `arc --help` for commands."))?;
             let args = ExternalArgs::try_parse_from(

@@ -1,6 +1,7 @@
 //! The command line of `arc`: every command, flag and argument, and the
 //! name that the usage event carries for each command.
 
+use crate::addons::Addon;
 use crate::api::{KeyScope, Period};
 use crate::launch;
 use crate::models::filter;
@@ -83,9 +84,11 @@ impl Cli {
         }
         commands.sort();
         integrations.sort();
+        let addons = Addon::ALL.map(|addon| (addon.name(), addon.about().to_string()));
         let width = commands
             .iter()
             .chain(&integrations)
+            .chain(&addons)
             .map(|(name, _)| name.len())
             .max()
             .unwrap_or(0);
@@ -106,9 +109,11 @@ impl Cli {
             "{{about-with-newline}}\n{{usage-heading}} {{usage}}\n\n\
              {header}Commands:{header:#}\n{}\n\
              {header}Integrations:{header:#}\n{}\n\
+             {header}Add-ons (turn on with `arc enable`):{header:#}\n{}\n\
              {header}Options:{header:#}\n{{options}}{{after-help}}",
             list(&commands),
             list(&integrations),
+            list(&addons),
         );
         cmd.help_template(template)
             .mut_subcommand("model", |model| {
@@ -396,11 +401,29 @@ Examples:\n  arc opencode kimi\n  arc opencode kimi/auto\n  arc opencode kimi ru
         #[arg(value_enum)]
         action: Option<TelemetryAction>,
     },
-    /// Replace arc with the newest version
+    /// Replace arc and its add-ons with the newest versions
     #[command(
         after_help = "Other commands check for a newer version once a day. INFERENCE_NO_UPDATE_CHECK=1 turns off the check."
     )]
-    Update,
+    Update {
+        /// Update the add-ons and not `arc`. An old `arc` starts the new one with it.
+        #[arg(long, hide = true)]
+        addons_only: bool,
+    },
+    /// Download an add-on and turn its command on: `arc enable provider`
+    #[command(
+        after_help = "Examples:\n  arc enable             list the add-ons\n  arc enable provider    then run `arc provider --help`\n  arc disable provider"
+    )]
+    Enable {
+        /// Omit to list the add-ons
+        #[arg(value_enum)]
+        addon: Option<Addon>,
+    },
+    /// Remove an add-on that `arc enable` downloaded
+    Disable {
+        #[arg(value_enum)]
+        addon: Addon,
+    },
     /// `arc <tool>` for any other tool in the guide
     #[command(external_subcommand)]
     External(Vec<String>),
@@ -658,7 +681,15 @@ impl Command {
             Self::Api { .. } => ("api", None),
             Self::Exec { .. } => ("exec", None),
             Self::Telemetry { .. } => ("telemetry", None),
-            Self::Update => ("update", None),
+            Self::Update { .. } => ("update", None),
+            Self::Enable { addon: None } => ("addon.list", None),
+            Self::Enable { addon: Some(_) } => ("addon.enable", None),
+            Self::Disable { .. } => ("addon.disable", None),
+            Self::External(words)
+                if let Some(addon) = words.first().and_then(|w| Addon::find(w)) =>
+            {
+                (addon.name(), None)
+            }
             Self::External(words) => ("external", words.first().and_then(|w| tool(w))),
         }
     }
@@ -965,6 +996,7 @@ mod tests {
         assert_eq!(commands, sorted);
         assert!(commands.contains(&"login".to_string()));
         assert_eq!(section("Integrations:"), ["claude", "codex", "opencode"]);
+        assert_eq!(section("Add-ons"), ["provider"]);
     }
 
     fn telemetry_of(argv: &[&str]) -> (&'static str, Option<&'static str>) {
@@ -998,6 +1030,14 @@ mod tests {
             ("run", Some("goose"))
         );
         assert_eq!(telemetry_of(&["arc", "goose"]), ("external", Some("goose")));
+        assert_eq!(
+            telemetry_of(&["arc", "enable", "provider"]),
+            ("addon.enable", None)
+        );
+        assert_eq!(
+            telemetry_of(&["arc", "provider", "my-secret-project"]),
+            ("provider", None)
+        );
     }
 
     #[test]
