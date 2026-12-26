@@ -108,6 +108,7 @@ exits.
 | `arc api <METHOD> <path>`                       | Send one request to the exchange with the key and the origin added. |
 | `arc setup`                                     | Guided first run: sign in, pick the default agent, ranking and cap, connect MCP, save the project file. Needs a terminal. |
 | `arc login`, `logout`                           | Sign in with the browser, with a key for this computer. Remove both. |
+| `arc login --provider`                          | Sign in to answer reservations for a provider. See [Provider sign-in](#provider-sign-in). |
 | `arc keys list`, `create`, `revoke`             | Manage API keys. Needs `arc login --keys`.                    |
 | `arc workspace balance`, `usage`                | Read the money of the workspace. Needs `arc login`.           |
 | `arc job [id]`                                  | Pick a settled job and read its receipt.                         |
@@ -170,6 +171,14 @@ exchange setup.
 When a tool that `arc` started ends, `arc` prints what the exchange
 settled during the session: the requests, the charge, and the largest charge
 against your cap. It does this at a terminal only.
+
+An agent can ask for a reasoning level that an offer does not take. `arc` lets
+the exchange use another level, or no level, for each agent except OpenClaw. The
+receipt shows the asked level and the sent level. To accept only the asked level,
+run `arc config rules reasoning_fallback=exact`. For an agent with a setup of its
+own, such as Pi or Hermes Agent, run the setup of `arc connect <tool>` again
+after you change the rule. The setup of FreeHand keeps the value that is in
+`~/.freehand/config.json`, so change `reasoning_fallback` in that file.
 
 ## Desktop apps
 
@@ -279,6 +288,27 @@ yourself with `arc config` is allowed at once. Without a terminal, run
 workspace, `arc` names the workspace before the tool starts. The
 `workspace` key is applied in memory only. A command that changes the sign-in, such as `arc login`, refuses
 to run there until you add `--global`.
+
+## Provider sign-in
+
+`arc login` is for a person who buys inference. `arc login --provider` is for a
+person who answers reservations for a provider. Both open the browser, and you
+can use one or both, in any order.
+
+```bash
+arc login               # buy: a sign-in, and a key for coding agents
+arc login --provider    # sell: a sign-in for the reservations of a provider
+```
+
+- Pick the workspace that owns the provider. You must be an owner or admin of it.
+- `arc` keeps this sign-in apart. Your other sign-in, your keys and the active
+  workspace do not change, and no coding agent uses it.
+- `arc` keeps one provider sign-in. A new one replaces it.
+- `arc whoami` shows both. `arc logout` removes both, and `arc logout
+  <workspace>` removes the ones of that workspace.
+- To use a local stack, set `INFERENCE_ACCOUNT_URL` and `INFERENCE_APP_URL`.
+  `--base-url` changes the exchange of your other sign-in, so it does not work
+  with `--provider`.
 
 ## Project keys
 

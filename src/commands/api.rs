@@ -52,7 +52,7 @@ pub async fn api(settings: &Settings, request: ApiRequest) -> Result<i32> {
     };
     let mut headers = HeaderMap::new();
     headers.insert(VIA_HEADER, HeaderValue::from_static(VIA_VALUE));
-    for (name, value) in launch.purchase_headers() {
+    for (name, value) in launch.request_headers() {
         headers.insert(
             HeaderName::from_static(name),
             HeaderValue::from_str(&value).context("a purchase header is not plain text")?,
@@ -283,6 +283,7 @@ mod tests {
         assert!(sent.contains("authorization: Bearer sk-liquid-k"), "{sent}");
         assert!(sent.contains("x-architect-cap-usd: 0.25"), "{sent}");
         assert!(sent.contains("x-architect-via: arc-cli"), "{sent}");
+        assert!(!sent.contains("x-architect-reasoning-fallback"), "{sent}");
     }
 
     #[tokio::test]

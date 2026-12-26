@@ -133,7 +133,13 @@ async fn dispatch(cli: Cli, settings: &mut Settings) -> Result<i32> {
             ..
         } => commands::login_key(settings, key, base_url)?,
         Command::Login {
+            provider: true,
+            no_open,
+            ..
+        } => commands::login_provider(settings, !no_open).await?,
+        Command::Login {
             key: None,
+            provider: false,
             base_url,
             browser: _,
             write,

@@ -161,6 +161,9 @@ pub enum Command {
         /// Also let the token list and make projects, and upload prompts with consent
         #[arg(long)]
         projects: bool,
+        /// Sign in to answer reservations for a provider. You must be an owner or admin of the workspace that owns it. Your other sign-in and key stay as they are.
+        #[arg(long, conflicts_with_all = ["key", "write", "keys", "projects", "base_url", "account_url"])]
+        provider: bool,
         /// Print the address and do not open it
         #[arg(long)]
         no_open: bool,
@@ -171,6 +174,9 @@ pub enum Command {
     /// Remove the saved keys and tokens, or those of one workspace
     Logout {
         /// Sign out of this workspace only
+        // The id differs from the one of the global `--workspace`. With the
+        // same id, clap would also read this value as that flag.
+        #[arg(id = "signed_in_workspace", value_name = "WORKSPACE")]
         workspace: Option<String>,
     },
     /// Show the workspace that commands act in now
@@ -939,6 +945,30 @@ pub struct ExternalArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_logout_names_its_workspace_and_does_not_act_in_it() {
+        let cli = Cli::try_parse_from(["arc", "logout", "acme"]).unwrap();
+        assert_eq!(cli.workspace, None);
+        assert!(matches!(
+            cli.command,
+            Some(Command::Logout { workspace: Some(name) }) if name == "acme"
+        ));
+    }
+
+    #[test]
+    fn a_provider_sign_in_takes_no_other_kind_of_access() {
+        for flag in [
+            "--key",
+            "--keys",
+            "--write",
+            "--projects",
+            "--base-url=http://a",
+        ] {
+            assert!(Cli::try_parse_from(["arc", "login", "--provider", flag]).is_err());
+        }
+        assert!(Cli::try_parse_from(["arc", "login", "--provider", "--no-open"]).is_ok());
+    }
 
     #[test]
     fn the_command_line_is_well_formed() {

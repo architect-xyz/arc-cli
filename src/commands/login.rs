@@ -1,7 +1,7 @@
 //! Saving an API key, signing in with the browser and signing out.
 
 use crate::api::{AccessToken, Account, DevicePoll, Key, KeyScope, NewKey, Scope};
-use crate::config::{SavedToken, Settings, WorkspaceLabel};
+use crate::config::{ProviderSession, SavedToken, Settings, WorkspaceLabel};
 use crate::key_check;
 use crate::ui::interactive;
 use anyhow::{Context, Result, bail};
@@ -148,12 +148,6 @@ pub async fn sign_in_browser(
         settings.config.account_url = Some(url.clone());
         settings.account_url = Some(url);
     }
-    let account_url = settings.account_url.clone().context(
-        "cannot tell where the account gateway is: set INFERENCE_ACCOUNT_URL (for example http://localhost:8081)",
-    )?;
-    let app_url = settings.app_url.clone().context(
-        "cannot tell where the web application is: set INFERENCE_APP_URL (for example http://localhost:5273)",
-    )?;
     let mut scopes = vec![Scope::Read];
     if login.write {
         scopes.push(Scope::Write);
@@ -164,65 +158,21 @@ pub async fn sign_in_browser(
     if login.projects {
         scopes.push(Scope::Projects);
     }
-    let account = Account::new(&account_url)?;
-    let request = account.start_device_login(&scopes).await?;
-    let url = request.verification_url(&app_url);
-    println!(
-        "To sign in, open:\n\n  {}\n",
-        style(&url).color256(crate::ui::BLUE).underlined()
-    );
-    println!(
-        "and check that the page shows this code: {}",
-        style(&request.user_code).bold()
-    );
-    println!(
-        "{}",
-        style("The page lets you pick the workspace that the sign-in is for.").dim()
-    );
+    let mut notes = vec![];
     if login.write || login.keys {
-        println!(
-            "{}",
-            style("This asks for more than read access: you must be an owner or admin and sign in again.").dim()
+        notes.push(
+            "This asks for more than read access: you must be an owner or admin and sign in again."
+                .to_string(),
         );
     }
     if let Some(name) = &login.key_name {
-        println!(
-            "{}",
-            style(format!(
-                "After you approve, the command creates an API key named {name} for this computer and saves it. \
-                 If you are not an owner or admin, ask one for a key and run `arc login --key`."
-            ))
-            .dim()
-        );
+        notes.push(format!(
+            "After you approve, the command creates an API key named {name} for this computer and saves it. \
+             If you are not an owner or admin, ask one for a key and run `arc login --key`."
+        ));
     }
-    if login.open_browser {
-        crate::browser::open(&url);
-    }
-    println!("{}", style("Waiting for you to approve…").dim());
-
-    let ended = "the request ended before you approved it; run `arc login` again";
-    let mut wait = Duration::from_secs(request.interval.max(1));
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(request.expires_in);
-    let token = loop {
-        tokio::time::sleep(wait).await;
-        if tokio::time::Instant::now() >= deadline {
-            bail!("{ended}");
-        }
-        match account.poll_device_login(&request.device_code).await {
-            Ok(DevicePoll::Granted(token)) => break token,
-            Ok(DevicePoll::Pending) => {}
-            Ok(DevicePoll::SlowDown) => wait += Duration::from_secs(5),
-            Err(e) => match e
-                .downcast_ref::<crate::api::ApiError>()
-                .map(|e| e.code.as_str())
-            {
-                Some("access_denied") => bail!("you denied the request in the browser"),
-                Some("expired_token") => bail!("{ended}"),
-                _ => return Err(e.context("could not check the request")),
-            },
-        }
-    };
-    let account = account.in_workspace(&token.workspace);
+    let (token, account) =
+        approve_in_browser(settings, &scopes, &notes, login.open_browser, "arc login").await?;
     settings.config.sign_in(
         &token.workspace,
         SavedToken {
@@ -250,6 +200,118 @@ pub async fn sign_in_browser(
         token.expires_at.get(..10).unwrap_or(&token.expires_at)
     );
     Ok((token, account, has_key))
+}
+
+/// Asks the person to approve `scopes` in the browser and waits. Saves
+/// nothing. Returns the token and the client that acts in its workspace.
+/// `command` is what to run again after a request that ended.
+async fn approve_in_browser(
+    settings: &Settings,
+    scopes: &[Scope],
+    notes: &[String],
+    open_browser: bool,
+    command: &str,
+) -> Result<(AccessToken, Account)> {
+    let account_url = settings.account_url.clone().context(
+        "cannot tell where the account gateway is: set INFERENCE_ACCOUNT_URL (for example http://localhost:8081)",
+    )?;
+    let app_url = settings.app_url.clone().context(
+        "cannot tell where the web application is: set INFERENCE_APP_URL (for example http://localhost:5273)",
+    )?;
+    let account = Account::new(&account_url)?;
+    let request = account.start_device_login(scopes).await?;
+    let url = request.verification_url(&app_url);
+    println!(
+        "To sign in, open:\n\n  {}\n",
+        style(&url).color256(crate::ui::BLUE).underlined()
+    );
+    println!(
+        "and check that the page shows this code: {}",
+        style(&request.user_code).bold()
+    );
+    println!(
+        "{}",
+        style("The page lets you pick the workspace that the sign-in is for.").dim()
+    );
+    for note in notes {
+        println!("{}", style(note).dim());
+    }
+    if open_browser {
+        crate::browser::open(&url);
+    }
+    println!("{}", style("Waiting for you to approve…").dim());
+
+    let ended = format!("the request ended before you approved it; run `{command}` again");
+    let mut wait = Duration::from_secs(request.interval.max(1));
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(request.expires_in);
+    let token = loop {
+        tokio::time::sleep(wait).await;
+        if tokio::time::Instant::now() >= deadline {
+            bail!("{ended}");
+        }
+        match account.poll_device_login(&request.device_code).await {
+            Ok(DevicePoll::Granted(token)) => break token,
+            Ok(DevicePoll::Pending) => {}
+            Ok(DevicePoll::SlowDown) => wait += Duration::from_secs(5),
+            Err(e) => match e
+                .downcast_ref::<crate::api::ApiError>()
+                .map(|e| e.code.as_str())
+            {
+                Some("access_denied") => bail!("you denied the request in the browser"),
+                Some("expired_token") => bail!("{ended}"),
+                _ => return Err(e.context("could not check the request")),
+            },
+        }
+    };
+    let account = account.in_workspace(&token.workspace);
+    Ok((token, account))
+}
+
+/// Signs in to answer reservations for the providers of a workspace. The
+/// other sign-in, the keys and the active workspace stay as they are.
+pub async fn login_provider(settings: &mut Settings, open_browser: bool) -> Result<()> {
+    let notes = [
+        "Pick the workspace that owns the provider. You must be an owner or admin of it."
+            .to_string(),
+    ];
+    let (token, account) = approve_in_browser(
+        settings,
+        &[Scope::Provider],
+        &notes,
+        open_browser,
+        "arc login --provider",
+    )
+    .await?;
+    if !token.scopes.contains(&Scope::Provider) {
+        bail!("the exchange did not give provider access; nothing is saved");
+    }
+    if let Ok(name) = account.workspace_name(&token.access_token).await {
+        settings
+            .config
+            .workspace_labels
+            .insert(token.workspace.clone(), WorkspaceLabel::from(name));
+    }
+    let shown = settings.config.workspace_display(&token.workspace);
+    let until = token
+        .expires_at
+        .get(..10)
+        .unwrap_or(&token.expires_at)
+        .to_string();
+    settings.config.provider_session = Some(ProviderSession {
+        workspace: token.workspace,
+        token: SavedToken {
+            token: token.access_token,
+            scopes: token.scopes,
+            expires_at: Some(token.expires_at),
+        },
+    });
+    settings.save()?;
+    println!(
+        "{} signed in as a provider for {} until {until}",
+        style("✓").green().bold(),
+        style(shown).bold(),
+    );
+    Ok(())
 }
 
 /// Makes a `spend` key named `name` in the workspace of `token` and saves it
@@ -490,7 +552,7 @@ async fn switch_key(settings: &mut Settings, workspace: &str) -> bool {
 /// Forgets one workspace, or with `workspace` of `None`, every token and key.
 pub fn logout(settings: &mut Settings, workspace: Option<&str>) -> Result<()> {
     if let Some(typed) = workspace {
-        let workspace = settings.config.find_workspace(typed)?;
+        let workspace = settings.config.find_signed_in(typed)?;
         let shown = settings.config.workspace_display(&workspace);
         settings.config.sign_out(&workspace);
         settings.save()?;
@@ -524,6 +586,7 @@ pub fn logout(settings: &mut Settings, workspace: Option<&str>) -> Result<()> {
     settings.config.cli_scopes.clear();
     settings.config.cli_expires_at = None;
     settings.config.cli_sessions.clear();
+    settings.config.provider_session = None;
     settings.config.workspace_labels.clear();
     settings.save()?;
     println!("keys and tokens removed from {}", settings.path.display());
@@ -549,6 +612,11 @@ pub fn scope_names(scopes: &[Scope]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
+    use std::path::Path;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
 
     fn key(id: &str, spend: bool, revoked: bool, expires: Option<&str>) -> Key {
         serde_json::from_value(serde_json::json!({
@@ -560,6 +628,120 @@ mod tests {
             "permissions": { "can_write": spend, "can_read": true },
         }))
         .unwrap()
+    }
+
+    /// An account gateway that approves a sign-in to `seller` at the first
+    /// poll, with `scope`. Returns its origin and the bodies it received.
+    async fn gateway(scope: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(vec![]));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut request = vec![];
+                let mut part = [0u8; 4096];
+                loop {
+                    let text = String::from_utf8_lossy(&request).into_owned();
+                    if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                        let length = head
+                            .lines()
+                            .filter_map(|line| line.split_once(':'))
+                            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+                            .map_or(0, |(_, value)| value.trim().parse().unwrap());
+                        if body.len() >= length {
+                            break;
+                        }
+                    }
+                    let read = socket.read(&mut part).await.unwrap();
+                    if read == 0 {
+                        break;
+                    }
+                    request.extend_from_slice(&part[..read]);
+                }
+                let text = String::from_utf8_lossy(&request).into_owned();
+                let body = if text.starts_with("POST /v1/cli/device ") {
+                    serde_json::json!({
+                        "device_code": "d", "user_code": "ABCD-EFGH",
+                        "verification_path": "/cli/auth",
+                        "expires_in": 60, "interval": 1,
+                    })
+                } else if text.starts_with("POST /v1/cli/token ") {
+                    serde_json::json!({
+                        "access_token": "lqc_provider", "token_type": "Bearer",
+                        "scopes": [scope], "scope": scope, "workspace": "seller",
+                        "expires_at": "2099-01-01T00:00:00Z",
+                    })
+                } else {
+                    serde_json::json!({ "name": "Seller", "is_organization": true })
+                }
+                .to_string();
+                log.lock().unwrap().push(text);
+                let reply = format!(
+                    "HTTP/1.1 200 X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            }
+        });
+        (origin, seen)
+    }
+
+    /// Settings of a buyer signed in to `buyer` with a key, saved in `dir`.
+    fn buyer(dir: &Path, account_url: &str) -> Settings {
+        let mut config = Config {
+            account_url: Some(account_url.into()),
+            app_url: Some("http://127.0.0.1:9".into()),
+            ..Config::default()
+        };
+        config.sign_in(
+            "buyer",
+            SavedToken {
+                token: "lqc_buyer".into(),
+                scopes: vec![Scope::Read, Scope::Keys],
+                expires_at: Some("2099-01-01T00:00:00Z".into()),
+            },
+        );
+        config.use_key("sk-architect-test".into(), Some("buyer".into()));
+        Settings::resolve(config, dir.join("config.toml"), |_| None)
+    }
+
+    #[tokio::test]
+    async fn a_provider_sign_in_leaves_the_buyer_sign_in_and_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let (origin, seen) = gateway("provider").await;
+        let mut settings = buyer(dir.path(), &origin);
+        let before = settings.config.clone();
+        login_provider(&mut settings, false).await.unwrap();
+
+        assert!(seen.lock().unwrap()[0].contains(r#""scopes":["provider"]"#));
+        let mut saved = Config::load(&dir.path().join("config.toml")).unwrap();
+        let provider = saved.provider_session.take().unwrap();
+        assert_eq!(provider.workspace, "seller");
+        assert_eq!(provider.token.token, "lqc_provider");
+        assert_eq!(provider.token.scopes, vec![Scope::Provider]);
+        assert_eq!(saved.workspace_display("seller"), "Seller");
+        saved.workspace_labels.clear();
+        assert_eq!(saved, before);
+
+        logout(&mut settings, None).unwrap();
+        let saved = Config::load(&dir.path().join("config.toml")).unwrap();
+        assert_eq!(saved.provider_session, None);
+        assert_eq!(saved.cli_token, None);
+    }
+
+    #[tokio::test]
+    async fn a_token_without_provider_access_is_not_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let (origin, _) = gateway("read").await;
+        let mut settings = buyer(dir.path(), &origin);
+        let before = settings.config.clone();
+        let e = login_provider(&mut settings, false).await.unwrap_err();
+        assert!(
+            e.to_string().contains("did not give provider access"),
+            "{e}"
+        );
+        assert_eq!(settings.config, before);
     }
 
     #[test]

@@ -24,6 +24,7 @@ pub enum Scope {
     Write,
     Keys,
     Projects,
+    Provider,
 }
 
 impl Scope {
@@ -33,6 +34,7 @@ impl Scope {
             Self::Write => "write",
             Self::Keys => "keys",
             Self::Projects => "projects",
+            Self::Provider => "provider",
         }
     }
 }

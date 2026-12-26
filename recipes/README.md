@@ -38,6 +38,7 @@ the build of `arc` fails.
 | `{{context_limit}}`, `{{output_limit}}` | The input window and the output limit of the model.                      |
 | `{{keys_hint}}`                        | The text that sends a person to the page that makes keys.                 |
 | `{{cap_usd:0.50}}`                     | The cap of a request. The text after `:` is the default.                  |
+| `{{reasoning_fallback:any}}`           | What to accept when an offer does not take the asked reasoning level.     |
 | `{{env_python}}`, `{{env_typescript}}` | One line for each variable of `[env.vars]`, with the indent of the token. |
 
 A token with no value and no default is an error.

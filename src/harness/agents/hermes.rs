@@ -1,6 +1,9 @@
 //! This file holds the setup guide for Hermes Agent and the plan that starts it.
 
-use super::super::{BASE_URL_VAR, Caps, Dialect, Guide, KEY_VAR, Kind, Launch, Plan, Tool};
+use super::super::{
+    BASE_URL_VAR, Caps, Dialect, Guide, KEY_VAR, Kind, Launch, Plan, REASONING_FALLBACK_HEADER,
+    Tool,
+};
 
 pub static TOOL: Tool = Tool {
     id: "hermes-agent",
@@ -29,6 +32,9 @@ fn plan(launch: &Launch<'_>) -> Plan {
     plan
 }
 
+/// The plugin sends the client label and a cap. `model.default_headers` adds
+/// the consent for another reasoning level, because Hermes Agent sends a level
+/// that the person did not choose.
 fn guide(launch: &Launch<'_>) -> Guide {
     let other_exchange = if launch.v1() == PLUGIN_BASE_URL {
         String::new()
@@ -40,8 +46,9 @@ fn guide(launch: &Launch<'_>) -> Guide {
             "Set up (one time)",
             "bash",
             format!(
-                "{other_exchange}export {KEY_VAR}=<your key>\nhermes plugins install architect-xyz/hermes-liquid-inference --ref 8667e5284836fcef447ef8f43865e88edbaf8ab3 --enable &&\nhermes config set model.provider architect &&\nhermes config set model.default \"{}\"",
-                launch.model
+                "{other_exchange}export {KEY_VAR}=<your key>\nhermes plugins install architect-xyz/hermes-liquid-inference --ref 8667e5284836fcef447ef8f43865e88edbaf8ab3 --enable &&\nhermes config set model.provider architect &&\nhermes config set model.default \"{}\" &&\nhermes config set model.default_headers.{REASONING_FALLBACK_HEADER} {}",
+                launch.model,
+                launch.reasoning_fallback()
             ),
         )
         .snippet("Run", "bash", "hermes")

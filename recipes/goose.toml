@@ -19,7 +19,8 @@ content = '''{
   ],
   "headers": {
     "X-Title": "Goose",
-    "x-architect-cap-usd": "1.00"
+    "x-architect-cap-usd": "1.00",
+    "x-architect-reasoning-fallback": "any"
   },
   "supports_streaming": true,
   "requires_auth": true,

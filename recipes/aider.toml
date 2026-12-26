@@ -14,7 +14,8 @@ content = '''[
     "extra_params": {
       "extra_headers": {
         "X-Title": "Aider",
-        "x-architect-cap-usd": "{{cap_usd:1.00}}"
+        "x-architect-cap-usd": "{{cap_usd:1.00}}",
+        "x-architect-reasoning-fallback": "any"
       }
     }
   }

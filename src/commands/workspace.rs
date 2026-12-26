@@ -279,6 +279,22 @@ pub async fn refresh_label(settings: &mut Settings) -> bool {
     settings.save().is_ok()
 }
 
+/// Prints the provider sign-in, if there is one. It can be for another
+/// workspace than the one that commands act in.
+fn print_provider(config: &Config) {
+    if let Some(provider) = &config.provider_session {
+        println!(
+            "  provider {} · {}",
+            config.workspace_display(&provider.workspace),
+            token_words(
+                &provider.token.scopes,
+                provider.token.expires_at.as_deref(),
+                &today()
+            )
+        );
+    }
+}
+
 /// Prints where commands act now and what the person can do there.
 pub async fn whoami(settings: &mut Settings, json: bool) -> Result<()> {
     refresh_label(settings).await;
@@ -295,6 +311,11 @@ pub async fn whoami(settings: &mut Settings, json: bool) -> Result<()> {
                 "expires_at": config.cli_expires_at,
                 "key": settings.api_key.is_some(),
                 "key_from_env": settings.key_from_env,
+                "provider": config.provider_session.as_ref().map(|provider| serde_json::json!({
+                    "workspace": provider.workspace,
+                    "label": config.workspace_display(&provider.workspace),
+                    "expires_at": provider.token.expires_at,
+                })),
             })
         );
         return Ok(());
@@ -305,6 +326,7 @@ pub async fn whoami(settings: &mut Settings, json: bool) -> Result<()> {
         } else {
             println!("not signed in: run `arc login`");
         }
+        print_provider(config);
         return Ok(());
     };
     println!("{}", style(shown).bold());
@@ -322,6 +344,7 @@ pub async fn whoami(settings: &mut Settings, json: bool) -> Result<()> {
         (false, false) => "none",
     };
     println!("  key      {key}");
+    print_provider(config);
     let others = config.known_workspaces().len().saturating_sub(1);
     if others > 0 {
         println!(

@@ -26,7 +26,8 @@ configure = '''(
           "samplingParams": { "max_tokens": {{output_limit}} },
           "customHeaders": {
             "X-Title": "Qwen Code",
-            "x-architect-cap-usd": "{{cap_usd:1.00}}"
+            "x-architect-cap-usd": "{{cap_usd:1.00}}",
+            "x-architect-reasoning-fallback": "any"
           }
         }
       }

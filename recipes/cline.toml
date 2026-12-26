@@ -10,6 +10,6 @@ else
   printf '{}' > "$cline_saved"
 fi
 cline auth --provider openai-compatible --apikey "$ARCHITECT_API_KEY" --modelid '{{model}}' --baseurl '{{origin}}/v1'
-jq --slurpfile saved "$cline_saved" '$saved[0] * . | .providers["openai-compatible"].settings |= (.maxTokens = {{output_limit}} | .headers = ((.headers // {}) | with_entries(select((.key | ascii_downcase) != "x-title" and (.key | ascii_downcase) != "x-architect-cap-usd")) + {"X-Title": "Cline", "x-architect-cap-usd": "1.00"}))' "$cline_settings" > "$cline_settings.new" && mv "$cline_settings.new" "$cline_settings"'''
+jq --slurpfile saved "$cline_saved" '$saved[0] * . | .providers["openai-compatible"].settings |= (.maxTokens = {{output_limit}} | .headers = ((.headers // {}) | with_entries(select((.key | ascii_downcase) != "x-title" and (.key | ascii_downcase) != "x-architect-cap-usd" and (.key | ascii_downcase) != "x-architect-reasoning-fallback")) + {"X-Title": "Cline", "x-architect-cap-usd": "1.00", "x-architect-reasoning-fallback": "any"}))' "$cline_settings" > "$cline_settings.new" && mv "$cline_settings.new" "$cline_settings"'''
 install = '''npm install -g cline
 npm rebuild -g cline'''

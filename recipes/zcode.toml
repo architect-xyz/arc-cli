@@ -15,7 +15,7 @@ jq --arg key "$ARCHITECT_API_KEY" --argjson names '["{{model}}","architect.auto"
       api: {
         type: "openai-chat-completions",
         baseUrl: "{{origin}}/v1",
-        headers: { "x-architect-cap-usd": "1.00" }
+        headers: { "x-architect-cap-usd": "1.00", "x-architect-reasoning-fallback": "any" }
       },
       personalModelIds: $names,
       modelOrder: $names

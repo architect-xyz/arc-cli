@@ -25,7 +25,7 @@ configure = '''export ARCHITECT_API_KEY=$ARCHITECT_API_KEY
           output: ((.top_provider.max_completion_tokens // 0) as $max |
             if $max > 0 and $max < {{output_limit}} then $max else {{output_limit}} end)
         },
-        headers: { "x-architect-cap-usd": "{{cap_usd:1.00}}" }
+        headers: { "x-architect-cap-usd": "{{cap_usd:1.00}}", "x-architect-reasoning-fallback": "any" }
       } + (if .pricing then { cost: ({
         input: (.pricing.prompt | per_mtok),
         output: (.pricing.completion | per_mtok)
@@ -44,7 +44,8 @@ configure = '''export ARCHITECT_API_KEY=$ARCHITECT_API_KEY
         "apiKey": "{env:ARCHITECT_API_KEY}",
         "headers": {
           "X-Title": "OpenCode",
-          "x-architect-cap-usd": "{{cap_usd:1.00}}"
+          "x-architect-cap-usd": "{{cap_usd:1.00}}",
+          "x-architect-reasoning-fallback": "any"
         }
       },
       "models": {{models}}

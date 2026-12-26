@@ -15,11 +15,12 @@ Only a maintainer releases. A release is public and users get it with
 3. Add a `## <version> -- <date>` section at the top of `CHANGELOG.md`. Group
    the entries under `### Added`, `### Changed` and `### Fixed`. Write for a
    user of `arc`.
-4. Open a pull request and merge it.
-5. Start the workflow on `main`:
+4. Open a pull request at the source and merge it. Wait until
+   `architect-xyz/arc-cli` has the change.
+5. Start the workflow there, on `main`:
 
    ```bash
-   gh workflow run release.yml --ref main
+   gh workflow run release.yml -R architect-xyz/arc-cli --ref main
    ```
 
 The workflow refuses a version that is already released or has no changelog

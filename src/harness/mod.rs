@@ -33,6 +33,12 @@ pub const RULES_HEADER: &str = "x-architect-rules";
 
 /// The header that labels a call with the cost tag of a project.
 pub const TAG_HEADER: &str = "x-architect-tag";
+
+/// The header that says what the exchange can do when an offer does not take
+/// the asked reasoning level. See [`Launch::purchase_headers`].
+pub const REASONING_FALLBACK_HEADER: &str = "x-architect-reasoning-fallback";
+/// The consent that a coding agent gets: another level, or no level.
+const ANY_LEVEL: &str = "any";
 pub const VIA_VALUE: &str = "arc-cli";
 
 /// The output limit to set when the exchange does not state one for the model.
@@ -426,8 +432,11 @@ impl Launch<'_> {
         self.effective_cap_usd().map(|cap| format!("{cap:.2}"))
     }
 
-    /// The purchasing headers that every tool sends: the cap, the first-token
-    /// limit and the saved rules. A tool adds its own headers to these.
+    /// The purchasing headers that every coding agent sends: the headers of
+    /// [`Self::request_headers`] and the consent for another reasoning level.
+    /// An agent sends a level that the person did not choose, so an offer that
+    /// does not take it can still win. A saved rule of the person replaces the
+    /// consent. An agent adds its own headers to these.
     pub(crate) fn purchase_headers(&self) -> Vec<(&'static str, String)> {
         self.purchase_headers_with(self.cap_header_value())
     }
@@ -439,6 +448,32 @@ impl Launch<'_> {
     }
 
     fn purchase_headers_with(&self, cap: Option<String>) -> Vec<(&'static str, String)> {
+        let mut headers = self.request_headers_with(cap);
+        if self.saved_reasoning_fallback().is_none() {
+            headers.push((REASONING_FALLBACK_HEADER, ANY_LEVEL.to_string()));
+        }
+        headers
+    }
+
+    fn saved_reasoning_fallback(&self) -> Option<&'static str> {
+        crate::rules::saved_choice(self.rules, "reasoning_fallback")
+    }
+
+    /// The consent for a setup that cannot carry [`Self::rules`]: the saved
+    /// rule of the person, else any level.
+    fn reasoning_fallback(&self) -> &'static str {
+        self.saved_reasoning_fallback().unwrap_or(ANY_LEVEL)
+    }
+
+    /// The headers of a request that the person writes, such as a `curl`
+    /// sample or `arc api`: the cap, the first-token limit, the saved rules
+    /// and the cost tag. The person chose its reasoning level, so they hold no
+    /// consent for another one.
+    pub(crate) fn request_headers(&self) -> Vec<(&'static str, String)> {
+        self.request_headers_with(self.cap_header_value())
+    }
+
+    fn request_headers_with(&self, cap: Option<String>) -> Vec<(&'static str, String)> {
         cap.map(|cap| ("x-architect-cap-usd", cap))
             .into_iter()
             .chain(
@@ -792,6 +827,33 @@ mod tests {
                 !guide.contains(VIA_HEADER),
                 "{id}'s guide names the command"
             );
+        }
+    }
+
+    #[test]
+    fn a_coding_agent_accepts_another_reasoning_level_unless_a_saved_rule_decides() {
+        for tool in every_tool() {
+            let is_agent = tool.kind.is_startable() || tool.id == "zcode";
+            // The plugin of OpenClaw sends its own headers.
+            let consents = is_agent && tool.id != "openclaw";
+            // Each tool quotes the setting in its own format, so only the
+            // letters count.
+            let says = |rules, value: &str| {
+                let launch = Launch {
+                    rules,
+                    ..launch("m", None)
+                };
+                let mut text = everything(tool, &launch);
+                text.retain(|c| c.is_ascii_alphanumeric());
+                text.contains(&format!("reasoningfallback{value}"))
+            };
+            let id = tool.id;
+            assert_eq!(says(None, "any"), consents, "{id}");
+            let region = Some(r#"{"region_policy":["eu"]}"#);
+            assert_eq!(says(region, "any"), consents, "{id}");
+            let exact = Some(r#"{"rank":{"reasoning_fallback":"exact"}}"#);
+            assert!(!says(exact, "any"), "{id} overrides the saved rule");
+            assert!(!consents || says(exact, "exact"), "{id} drops the rule");
         }
     }
 

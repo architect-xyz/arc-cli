@@ -388,6 +388,18 @@ fn saved_value<'a>(saved: &'a Rules, rule: &Rule) -> Option<&'a Value> {
     }
 }
 
+/// The saved choice of the rule `name`, or `None` when the rules hold no
+/// choice that the rule knows.
+pub fn saved_choice(saved: Option<&str>, name: &str) -> Option<&'static str> {
+    let rules = read(saved).ok()?;
+    let rule = find(name)?;
+    let Kind::Choice(choices) = &rule.kind else {
+        return None;
+    };
+    let value = saved_value(&rules, rule)?.as_str()?;
+    choices.iter().copied().find(|choice| *choice == value)
+}
+
 /// Applies `name=value` to the saved rules. `name=off` removes the rule.
 pub fn assign(saved: Option<&str>, text: &str) -> Result<(Option<String>, String)> {
     let Some((name, value)) = text.split_once('=') else {

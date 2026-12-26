@@ -278,6 +278,10 @@ fn values(launch: &Launch<'_>) -> Vec<(&'static str, String)> {
                 .to_string(),
         ),
         ("keys_hint", "Create a key on the API keys page".to_string()),
+        (
+            "reasoning_fallback",
+            launch.reasoning_fallback().to_string(),
+        ),
     ];
     if let Some(cap) = launch.cap_header_value() {
         values.push(("cap_usd", cap));

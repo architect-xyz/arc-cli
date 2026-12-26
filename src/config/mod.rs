@@ -101,6 +101,10 @@ pub struct Config {
     /// them the active token, as it does for a key in `workspace_keys`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub cli_sessions: BTreeMap<String, SavedToken>,
+    /// The sign-in of `arc login --provider`. It is apart from the fields
+    /// above, so that neither sign-in replaces the other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_session: Option<ProviderSession>,
     /// How to show each known workspace, by handle. A sign-in fills it. A
     /// workspace with no entry shows its handle.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -139,6 +143,15 @@ pub struct SavedToken {
     #[serde(default)]
     pub scopes: Vec<Scope>,
     pub expires_at: Option<String>,
+}
+
+/// A sign-in that answers reservations for the providers of one workspace.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProviderSession {
+    /// The workspace that owns the providers.
+    pub workspace: String,
+    #[serde(flatten)]
+    pub token: SavedToken,
 }
 
 /// A workspace as a person knows it: its name, under the organization that
@@ -413,7 +426,22 @@ impl Config {
     /// handle, or the name of the workspace as `list` shows it, in any case,
     /// or a part of either that no other workspace contains.
     pub fn find_workspace(&self, typed: &str) -> Result<String> {
-        let known = self.known_workspaces();
+        self.find_among(self.known_workspaces(), typed)
+    }
+
+    /// As [`Self::find_workspace`], and also finds the workspace of the
+    /// provider sign-in.
+    pub fn find_signed_in(&self, typed: &str) -> Result<String> {
+        let mut known = self.known_workspaces();
+        if let Some(provider) = &self.provider_session
+            && !known.contains(&provider.workspace)
+        {
+            known.push(provider.workspace.clone());
+        }
+        self.find_among(known, typed)
+    }
+
+    fn find_among(&self, known: Vec<String>, typed: &str) -> Result<String> {
         let want = typed.trim().to_lowercase();
         if let Some(exact) = known.iter().find(|w| w.to_lowercase() == want) {
             return Ok(exact.clone());
@@ -468,8 +496,10 @@ impl Config {
         Ok(())
     }
 
-    /// Forgets the token and the key of `workspace`.
+    /// Forgets the tokens and the key of `workspace`.
     pub fn sign_out(&mut self, workspace: &str) {
+        self.provider_session
+            .take_if(|provider| provider.workspace == workspace);
         self.cli_sessions.remove(workspace);
         self.workspace_keys.remove(workspace);
         self.project_keys
@@ -1078,6 +1108,49 @@ mod tests {
         assert_eq!(e, "acme-two");
         let e = config.find_workspace("ac").unwrap_err().to_string();
         assert!(e.contains("acme") && e.contains("acme-two"), "{e}");
+    }
+
+    fn provider(workspace: &str) -> ProviderSession {
+        ProviderSession {
+            workspace: workspace.into(),
+            token: SavedToken {
+                scopes: vec![Scope::Provider],
+                ..token("lqc_provider")
+            },
+        }
+    }
+
+    #[test]
+    fn a_provider_sign_in_is_no_workspace_to_spend_from() {
+        let mut config = two_workspaces();
+        config.provider_session = Some(provider("seller"));
+        assert_eq!(config.active_workspace(), Some("home"));
+        assert_eq!(config.known_workspaces(), vec!["acme", "home"]);
+        assert!(config.switch_to("seller").is_err());
+        assert!(config.find_workspace("seller").is_err());
+        assert_eq!(config.find_signed_in("seller").unwrap(), "seller");
+
+        config.switch_to("acme").unwrap();
+        config.sign_in("home", token("lqc_again"));
+        assert_eq!(config.provider_session, Some(provider("seller")));
+    }
+
+    #[test]
+    fn signing_out_of_a_workspace_ends_only_its_own_provider_sign_in() {
+        let mut config = two_workspaces();
+        config.provider_session = Some(provider("home"));
+        config.sign_out("acme");
+        assert_eq!(config.provider_session, Some(provider("home")));
+        config.sign_out("home");
+        assert_eq!(config.provider_session, None);
+    }
+
+    #[test]
+    fn a_provider_sign_in_survives_the_config_file() {
+        let mut config = two_workspaces();
+        config.provider_session = Some(provider("seller"));
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
     }
 
     #[test]
