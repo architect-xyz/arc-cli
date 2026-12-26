@@ -4,6 +4,13 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.8.0 -- 2026-12-23
+
+### Added
+
+- show an Architect header in arc claude sessions
+
+
 ## 5.7.0 -- 2026-12-21
 
 ### Added
