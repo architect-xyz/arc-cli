@@ -27,10 +27,8 @@ impl World {
         let dir = TempDir::new().unwrap();
         std::fs::create_dir_all(dir.path().join("bin")).unwrap();
         std::fs::create_dir_all(dir.path().join("record")).unwrap();
-        Self {
-            dir,
-            base_url: serve(),
-        }
+        let base_url = serve(dir.path().join("site"));
+        Self { dir, base_url }
     }
 
     pub fn home(&self) -> &Path {
@@ -163,21 +161,23 @@ impl World {
 }
 
 /// Answers `GET /v1/models` and `POST /v1/messages`, and refuses the rest. A
-/// message gets a job id, as the exchange gives.
-fn serve() -> String {
+/// message gets a job id, as the exchange gives. A file in `site` is served at
+/// its path.
+fn serve(site: PathBuf) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
-            std::thread::spawn(move || answer(&mut stream));
+            let site = site.clone();
+            std::thread::spawn(move || answer(&mut stream, &site));
         }
     });
     url
 }
 
 /// Reads one request, the body too, and answers it.
-fn answer(stream: &mut std::net::TcpStream) {
+fn answer(stream: &mut std::net::TcpStream, site: &Path) {
     let mut request = Vec::new();
     let mut buffer = [0u8; 4096];
     loop {
@@ -203,6 +203,23 @@ fn answer(stream: &mut std::net::TcpStream) {
         }
     }
     let request = String::from_utf8_lossy(&request);
+    if let Some(path) = request.strip_prefix("GET /cli/")
+        && let Some((path, _)) = path.split_once(' ')
+        && let Ok(file) = std::fs::read(site.join("cli").join(path))
+    {
+        let kind = if file.starts_with(b"<!doctype html>") {
+            "text/html; charset=utf-8"
+        } else {
+            "application/octet-stream"
+        };
+        let _ = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+            file.len()
+        );
+        let _ = stream.write_all(&file);
+        return;
+    }
     let (status, extra, body) = if request.starts_with("GET /v1/models") {
         ("200 OK", "", models_json())
     } else if request.starts_with("POST /v1/exchange/dry-run") {
