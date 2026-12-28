@@ -32,7 +32,7 @@ fn guide(launch: &Launch<'_>) -> Guide {
     // The recipe sends no purchasing headers. A request that has them needs
     // them in the command.
     let lines: String = launch
-        .purchase_headers()
+        .request_headers()
         .iter()
         .map(|(name, value)| format!("  -H {} \\\n", header_word(name, value)))
         .collect();

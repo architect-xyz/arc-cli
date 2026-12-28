@@ -22,7 +22,8 @@ pub static TOOL: Tool = Tool {
 /// so `~/.freehand/config.json` does not change.
 ///
 /// FreeHand cannot send extra headers, so the plan sends no purchasing
-/// headers. A cap that the setup wrote to the file still applies. `--effort` is not passed: FreeHand refuses a level that its own
+/// headers. The cap and the consent for another reasoning level that the setup
+/// wrote to the file still apply. `--effort` is not passed: FreeHand refuses a level that its own
 /// model table does not list for the model, and that table does not know the
 /// names of the exchange.
 fn flags(launch: &Launch<'_>) -> Vec<String> {
@@ -45,7 +46,8 @@ fn plan(launch: &Launch<'_>) -> Plan {
 }
 
 /// The setup merges the exchange into `~/.freehand/config.json` and keeps
-/// the other settings. The cap goes in the body, because FreeHand sends
+/// the other settings. The cap and the consent for another reasoning level go
+/// in the body, because FreeHand sends
 /// `request_extra` with each Chat Completions request and has no setting for
 /// headers.
 fn guide(launch: &Launch<'_>) -> Guide {
@@ -56,7 +58,7 @@ fn guide(launch: &Launch<'_>) -> Guide {
         .snippet("Set up (one time)", "bash", configure)
         .snippet("Run", "bash", format!("export {KEY_VAR}=<your key>\nfreehand"))
         .note("FreeHand runs commands with your permissions and asks for no approval. Run it in a container or a VM for code that you do not trust.")
-        .note("`arc freehand` passes the provider as flags. It reads the cap of this setup from the file.")
+        .note("`arc freehand` passes the provider as flags. It reads the cap and the reasoning rule of this setup from the file.")
 }
 
 #[cfg(test)]

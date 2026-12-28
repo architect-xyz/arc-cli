@@ -10,7 +10,8 @@ content = '''provider add architect --name 'Architect Inference' --type openai-c
   --base-url '{{origin}}/v1' \
   --api-key "$ARCHITECT_API_KEY" \
   --extra-header 'X-Title' 'Crush' \
-  --extra-header 'x-architect-cap-usd' '1.00'
+  --extra-header 'x-architect-cap-usd' '1.00' \
+  --extra-header 'x-architect-reasoning-fallback' 'any'
 model add 'architect/{{model}}' --name '{{model}}' --context-window {{context_limit}} --default-max-tokens {{output_limit}}
 model large 'architect/{{model}}'
 model small 'architect/{{model}}'

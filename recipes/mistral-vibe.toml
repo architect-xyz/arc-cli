@@ -20,7 +20,7 @@ api_base = "{{origin}}/v1"
 api_key_env_var = "ARCHITECT_API_KEY"
 api_style = "openai"
 backend = "generic"
-extra_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}" }
+extra_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}", "x-architect-reasoning-fallback" = "any" }
 
 [models."{{model}}"]
 name = "{{model}}"

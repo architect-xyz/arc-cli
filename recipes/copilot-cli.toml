@@ -10,6 +10,6 @@ COPILOT_PROVIDER_BASE_URL = "{{origin}}/v1"
 COPILOT_PROVIDER_API_KEY_COMMAND = ""
 COPILOT_PROVIDER_BEARER_TOKEN = ""
 # Copilot sends the OpenAI SDK's user agent, so the title labels the client.
-COPILOT_PROVIDER_HEADERS = "X-Title: GitHub Copilot CLI\\nx-architect-cap-usd: 1.00"
+COPILOT_PROVIDER_HEADERS = "X-Title: GitHub Copilot CLI\\nx-architect-cap-usd: 1.00\\nx-architect-reasoning-fallback: any"
 # Without it, Copilot sends no max_tokens and each hold covers the model's full output limit.
 COPILOT_PROVIDER_MAX_OUTPUT_TOKENS = "{{output_limit}}"

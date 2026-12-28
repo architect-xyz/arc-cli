@@ -28,7 +28,7 @@ pub use doctor::doctor;
 pub use init::{init, write_project};
 pub use jobs::{DEFAULT_DAYS as DEFAULT_JOB_DAYS, Jobs, jobs};
 pub use keys::{CreateKey, keys_create, keys_list, keys_revoke, keys_revoke_pick};
-pub use login::{BrowserLogin, login_browser, login_key, logout, scope_names};
+pub use login::{BrowserLogin, login_browser, login_key, login_provider, logout, scope_names};
 pub use model::{
     cap, model_alias, model_apply, model_in, model_open, models, save_alias, saved_message,
     set_model, zdr,

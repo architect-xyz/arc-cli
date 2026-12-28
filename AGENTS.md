@@ -12,7 +12,11 @@ settings.
 [`docs/architecture.md`](docs/architecture.md) has the source layout and the
 domain vocabulary. Use that vocabulary in code and text.
 
-## This repository is public
+## These files are public
+
+Architect publishes these files to the public repository
+`architect-xyz/arc-cli`. Do not commit to that repository: each update replaces
+its files.
 
 - Do not commit a key, a token, a `.env` file or a real account value. Tests use
   made-up values such as `sk-architect-test`.

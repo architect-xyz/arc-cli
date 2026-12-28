@@ -14,5 +14,6 @@ name = "Architect Inference"
 base_url = "{{origin}}/v1"
 env_key = "ARCHITECT_API_KEY"
 env_key_instructions = "{{keys_hint}}"
-model_catalog_url = "{{origin}}/v1/codex/models"'''
+model_catalog_url = "{{origin}}/v1/codex/models"
+http_headers = { "x-architect-reasoning-fallback" = "any" }'''
 path = "~/.codex/architect.config.toml"

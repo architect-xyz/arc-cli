@@ -18,6 +18,6 @@ env_key = "ARCHITECT_API_KEY"
 api_backend = "chat_completions"
 context_window = {{context_limit}}
 max_completion_tokens = {{output_limit}}
-extra_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}" }
+extra_headers = { "x-architect-cap-usd" = "{{cap_usd:1.00}}", "x-architect-reasoning-fallback" = "any" }
 '''
 path = "~/.arc/grok/config.toml"

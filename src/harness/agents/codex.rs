@@ -21,6 +21,17 @@ pub static TOOL: Tool = Tool {
     guide,
 };
 
+/// The headers of the provider, as an inline TOML table.
+fn header_table(launch: &Launch<'_>, via: bool) -> String {
+    let headers: Vec<String> = via
+        .then(|| (VIA_HEADER, VIA_VALUE.to_string()))
+        .into_iter()
+        .chain(launch.purchase_headers())
+        .map(|(name, value)| format!("\"{name}\" = {}", toml_string(&value)))
+        .collect();
+    format!("{{ {} }}", headers.join(", "))
+}
+
 /// The Codex settings, as `key=value` pairs in TOML. Codex 0.95 and later
 /// speak only the Responses API, so `wire_api` is not set.
 ///
@@ -43,21 +54,12 @@ fn settings(launch: &Launch<'_>) -> Vec<String> {
             toml_string(&format!("{v1}/codex/models{}", launch.filter_query()))
         ),
     ];
-    let headers: Vec<String> = [format!("\"{VIA_HEADER}\" = \"{VIA_VALUE}\"")]
-        .into_iter()
-        .chain(
-            launch
-                .purchase_headers()
-                .into_iter()
-                .map(|(name, value)| format!("\"{name}\" = {}", toml_string(&value))),
-        )
-        .collect();
     if let Some(effort) = launch.effort {
         settings.push(format!("model_reasoning_effort={}", toml_string(effort)));
     }
     settings.push(format!(
-        "model_providers.architect.http_headers={{ {} }}",
-        headers.join(", ")
+        "model_providers.architect.http_headers={}",
+        header_table(launch, true)
     ));
     settings
 }
@@ -74,12 +76,9 @@ fn plan(launch: &Launch<'_>) -> Plan {
 
 fn guide(launch: &Launch<'_>) -> Guide {
     let v1 = launch.v1();
-    let headers = launch
-        .cap_header_value()
-        .map(|cap| format!("\nhttp_headers = {{ \"x-architect-cap-usd\" = \"{cap}\" }}"))
-        .unwrap_or_default();
+    let headers = header_table(launch, false);
     let profile = format!(
-        "model = {model}\nmodel_provider = \"architect\"\nweb_search = \"disabled\"\nsuppress_unstable_features_warning = true\n\n[features]\napi_key_model_discovery = true\n\n[model_providers.architect]\nname = \"Architect Inference\"\nbase_url = {v1q}\nenv_key = \"{KEY_VAR}\"\nmodel_catalog_url = {catalog}{headers}",
+        "model = {model}\nmodel_provider = \"architect\"\nweb_search = \"disabled\"\nsuppress_unstable_features_warning = true\n\n[features]\napi_key_model_discovery = true\n\n[model_providers.architect]\nname = \"Architect Inference\"\nbase_url = {v1q}\nenv_key = \"{KEY_VAR}\"\nmodel_catalog_url = {catalog}\nhttp_headers = {headers}",
         model = toml_string(launch.model),
         v1q = toml_string(&v1),
         catalog = toml_string(&format!("{v1}/codex/models{}", launch.filter_query())),

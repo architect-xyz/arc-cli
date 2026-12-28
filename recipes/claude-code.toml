@@ -25,6 +25,7 @@ ANTHROPIC_MODEL = "cc.anthropic/{{model}}"
 CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY = "1"
 CLAUDE_CODE_SUBAGENT_MODEL = "cc.anthropic/{{model}}"
 
+ANTHROPIC_CUSTOM_HEADERS = "x-architect-reasoning-fallback: any"
 CLAUDE_CODE_ATTRIBUTION_HEADER = "0"
 CLAUDE_CODE_AUTO_MODE_SERVER = "0"
 # At high effort, Claude Code requests 32,000 output tokens by default. The

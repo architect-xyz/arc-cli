@@ -72,8 +72,10 @@ const CREDENTIAL_VARIABLES: [&str; 4] = [
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_BASE_URL",
-    "ANTHROPIC_CUSTOM_HEADERS",
+    HEADERS_VARIABLE,
 ];
+
+const HEADERS_VARIABLE: &str = "ANTHROPIC_CUSTOM_HEADERS";
 
 /// The settings files that Claude Code can read when it starts in `dir` with
 /// the config directory `user`: the `.claude` folder of `dir` and of each
@@ -318,6 +320,8 @@ fn variables(launch: &Launch<'_>, token: &str, via: bool) -> Vec<(String, String
         .expect("the claude-code recipe is embedded")
         .env(launch, token)
         .into_iter()
+        // The headers of the launch, below, replace the ones of the recipe.
+        .filter(|(name, _)| name != HEADERS_VARIABLE)
         .map(|(name, value)| {
             let value = match value.strip_suffix(launch.model) {
                 Some(prefix) if SUBAGENT_VARIABLES.contains(&name.as_str()) => {
@@ -361,7 +365,7 @@ fn variables(launch: &Launch<'_>, token: &str, via: bool) -> Vec<(String, String
         )
         .collect();
     if !headers.is_empty() {
-        env.push(("ANTHROPIC_CUSTOM_HEADERS".to_string(), headers.join("\n")));
+        env.push((HEADERS_VARIABLE.to_string(), headers.join("\n")));
     }
     env
 }
@@ -647,8 +651,20 @@ mod tests {
         );
         assert_eq!(
             plan.env.get("ANTHROPIC_CUSTOM_HEADERS"),
-            Some("x-architect-via: arc-cli\nx-architect-cap-usd: 1.00"),
+            Some(
+                "x-architect-via: arc-cli\nx-architect-cap-usd: 1.00\nx-architect-reasoning-fallback: any"
+            ),
             "Auto with :smartest on the subagent side needs a cap"
+        );
+    }
+
+    #[test]
+    fn the_guide_sets_the_headers_one_time_with_the_ones_of_the_launch() {
+        let shell = &guide(&launch("claude-opus-5-5", Some(0.5))).snippets[0].code;
+        assert_eq!(shell.matches(HEADERS_VARIABLE).count(), 1, "{shell}");
+        assert!(
+            shell.contains("=\"x-architect-cap-usd: 0.50\nx-architect-reasoning-fallback: any\"\n"),
+            "{shell}"
         );
     }
 
@@ -671,7 +687,9 @@ mod tests {
         );
         assert_eq!(
             plan.env.get("ANTHROPIC_CUSTOM_HEADERS"),
-            Some("x-architect-via: arc-cli\nx-architect-cap-usd: 1.00"),
+            Some(
+                "x-architect-via: arc-cli\nx-architect-cap-usd: 1.00\nx-architect-reasoning-fallback: any"
+            ),
             ":smartest for the checks alone still needs a cap"
         );
     }

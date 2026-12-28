@@ -5,7 +5,7 @@ curl -fsSL "{{origin}}/v1/models?kind=text" -H "Authorization: Bearer $ARCHITECT
     baseUrl: "{{origin}}/v1",
     api: "openai-completions",
     apiKey: "$ARCHITECT_API_KEY",
-    headers: { "x-architect-cap-usd": "1.00" },
+    headers: { "x-architect-cap-usd": "1.00", "x-architect-reasoning-fallback": "any" },
     models: [$book[] | (.supported_parameters // []) as $p | {
       id,
       contextWindow: (.max_input_tokens // 128000),

@@ -11,7 +11,7 @@ curl -fsSL "{{origin}}/v1/models?kind=text" -H "Authorization: Bearer $ARCHITECT
       provider: "generic-chat-completion-api",
       maxOutputTokens: ([.max_tokens // 16384, 32768] | min),
       noImageSupport: ((.supported_parameters // []) | index("input.image") == null),
-      extraHeaders: { "X-Title": "Factory Droid", "x-architect-cap-usd": "1.00" }
+      extraHeaders: { "X-Title": "Factory Droid", "x-architect-cap-usd": "1.00", "x-architect-reasoning-fallback": "any" }
     }]
   )' > ~/.factory/settings.json.new && mv ~/.factory/settings.json.new ~/.factory/settings.json'''
 install = '''# installer

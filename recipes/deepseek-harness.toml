@@ -15,6 +15,7 @@ content = '''- id: llm-pi-ai
         headers:
           X-Title: DeepSeek Harness
           x-architect-cap-usd: "{{cap_usd:1.00}}"
+          x-architect-reasoning-fallback: any
         defaultContextWindow: {{context_limit}}
         defaultMaxTokens: {{output_limit}}
         cacheRetention: long

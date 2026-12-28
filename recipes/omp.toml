@@ -14,6 +14,7 @@ content = '''providers:
     headers:
       X-Title: Oh My Pi
       x-architect-cap-usd: "1.00"
+      x-architect-reasoning-fallback: any
     models:
       - id: "{{model}}"
     discovery:
