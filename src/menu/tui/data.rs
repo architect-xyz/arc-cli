@@ -65,6 +65,8 @@ pub struct ModelRow {
     pub providers: u32,
     pub offers: u32,
     pub maker: Option<String>,
+    /// The creator id that a guardrail rule names, such as `zhipuai` for Zhipu.
+    pub creator: Option<String>,
     /// Each chat offer of the model, cheapest first. Empty when the book
     /// could not be read.
     pub offer_list: Vec<OfferInfo>,
@@ -161,6 +163,7 @@ impl ModelRow {
             providers: 0,
             offers: 0,
             maker: None,
+            creator: None,
             offer_list: vec![],
             byok: false,
             parent: None,
@@ -191,6 +194,7 @@ pub fn flat(rows: &[ModelRow]) -> Vec<ModelRow> {
                 providers: 1,
                 offers: 1,
                 maker: row.maker.clone(),
+                creator: row.creator.clone(),
                 offer_list: vec![offer.clone()],
                 byok: offer.byok,
                 parent: Some(row.id.clone()),
@@ -211,6 +215,8 @@ struct Entry {
     providers: u32,
     #[serde(default)]
     offer_count: u32,
+    #[serde(default)]
+    creator: Option<String>,
     #[serde(default)]
     creator_name: Option<String>,
     #[serde(default)]
@@ -253,6 +259,7 @@ impl Entry {
             providers: self.providers,
             offers: self.offer_count,
             maker: self.creator_name,
+            creator: self.creator,
             offer_list: vec![],
             byok: false,
             parent: None,
@@ -454,7 +461,8 @@ async fn models_rows(settings: &Settings) -> anyhow::Result<Vec<ModelRow>> {
                 score: None,
                 providers: providers as u32,
                 offers: stat.offers.len() as u32,
-                maker: stat.creator,
+                maker: stat.creator.clone(),
+                creator: stat.creator,
                 byok: stat.offers.iter().any(|offer| offer.byok),
                 offer_list: stat.offers,
                 parent: None,
@@ -477,6 +485,17 @@ mod tests {
         }))
         .unwrap();
         assert!(entry.row().is_none());
+    }
+
+    #[test]
+    fn a_model_keeps_the_id_and_the_name_of_its_creator() {
+        let entry: Entry = serde_json::from_value(serde_json::json!({
+            "model": "glm-5.3", "creator": "zhipuai", "creator_name": "Zhipu",
+        }))
+        .unwrap();
+        let row = entry.row().unwrap();
+        assert_eq!(row.creator.as_deref(), Some("zhipuai"));
+        assert_eq!(row.maker.as_deref(), Some("Zhipu"));
     }
 
     #[test]

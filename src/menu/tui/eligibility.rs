@@ -147,11 +147,17 @@ impl Limits {
         {
             return Some("not in the allowed models".to_string());
         }
-        if let Some(maker) = &row.maker
-            && self
-                .allowed_creators
-                .iter()
-                .any(|list| !list.iter().any(|p| creator_matches(p, maker)))
+        let known: Vec<&str> = [&row.maker, &row.creator]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        if let Some(maker) = known.first()
+            && self.allowed_creators.iter().any(|list| {
+                !list
+                    .iter()
+                    .any(|p| known.iter().any(|name| creator_matches(p, name)))
+            })
         {
             return Some(format!("creator {maker} is not allowed"));
         }
@@ -247,6 +253,7 @@ mod tests {
             providers: 1,
             offers: 1,
             maker: maker.map(str::to_string),
+            creator: None,
             offer_list: vec![],
             byok: false,
             parent: None,
@@ -331,6 +338,17 @@ mod tests {
                 .is_some()
         );
         assert!(guards.refusal(&row("qwen3", Some("Z.ai"), None)).is_some());
+    }
+
+    #[test]
+    fn an_allowlist_takes_the_id_of_a_creator_and_its_name() {
+        let mut glm = row("glm-5.3", Some("Zhipu"), None);
+        glm.creator = Some("zhipuai".into());
+        for (allowed, refused) in [("zhipuai", false), ("Zhipu", false), ("openai", true)] {
+            let allow = guardrail("a", true, json!({"allowed_creators": [allowed]}));
+            let guards = KeyGuardrails::new(list(vec![allow], None), None);
+            assert_eq!(guards.refusal(&glm).is_some(), refused, "{allowed}");
+        }
     }
 
     #[test]

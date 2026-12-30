@@ -2063,6 +2063,7 @@ mod tests {
             providers: 3,
             offers: 4,
             maker: Some("OpenAI".into()),
+            creator: Some("openai".into()),
             offer_list: vec![
                 offer("acme", "acme/gpt-oss-120b", 0.5, false),
                 offer("my-bedrock", "byok-bedrock/gpt-oss-120b", 0.9, true),

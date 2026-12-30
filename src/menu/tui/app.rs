@@ -1739,6 +1739,7 @@ mod tests {
             providers: 1,
             offers: 1,
             maker: None,
+            creator: None,
             offer_list: vec![],
             byok: false,
             parent: None,
