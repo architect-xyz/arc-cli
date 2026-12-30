@@ -191,7 +191,11 @@ fn job_detail(job: &JobDetail) -> String {
     rows.extend([
         ("cap", usd(job.charge.cap_usd)),
         ("estimate", usd(job.charge.estimated_usd)),
-        ("fee", usd(job.charge.fee_usd)),
+    ]);
+    if let Some(fee) = job.charge.fee_usd {
+        rows.push(("fee", usd(fee)));
+    }
+    rows.extend([
         ("credits", usd(job.charge.credits_usd)),
         ("charged", usd(job.charge.total_usd)),
     ]);
@@ -216,5 +220,41 @@ fn explain_key(e: anyhow::Error) -> anyhow::Error {
         Some(401) => e.context("the exchange did not accept the saved API key: run `arc login` for a new one"),
         Some(403) => e.context("the saved API key cannot read the account: make one with `arc keys create --scope read`"),
         _ => e,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn page(charge: serde_json::Value) -> String {
+        let job: JobDetail = serde_json::from_value(json!({
+            "job_id": "job_1",
+            "status": "settled",
+            "created_at": "2026-12-29T00:00:00Z",
+            "charge": charge,
+            "usage": { "tokens_in": 10, "tokens_cached": 0, "tokens_out": 5 },
+            "timing": { "service": "standard" },
+        }))
+        .expect("a job that arc can read");
+        console::strip_ansi_codes(&job_detail(&job)).into_owned()
+    }
+
+    #[test]
+    fn a_job_shows_its_fee_only_when_the_exchange_sends_one() {
+        let mut charge = json!({
+            "cap_usd": 0.02,
+            "estimated_usd": 0.01,
+            "fee_usd": 0.0005,
+            "credits_usd": 0.0,
+            "total_usd": 0.0105,
+        });
+        assert!(page(charge.clone()).contains("\nfee "));
+
+        charge.as_object_mut().expect("an object").remove("fee_usd");
+        let shown = page(charge);
+        assert!(!shown.contains("\nfee "), "{shown}");
+        assert!(shown.contains("\ncharged "), "{shown}");
     }
 }

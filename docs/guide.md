@@ -173,6 +173,14 @@ When a tool that `arc` started ends, `arc` prints what the exchange
 settled during the session: the requests, the charge, and the largest charge
 against your cap. It does this at a terminal only.
 
+An agent can ask for a reasoning level that an offer does not take. `arc` lets
+the exchange use another level, or no level, for each agent except OpenClaw. The
+receipt shows the asked level and the sent level. To accept only the asked level,
+run `arc config rules reasoning_fallback=exact`. For an agent with a setup of its
+own, such as Pi or Hermes Agent, run the setup of `arc connect <tool>` again
+after you change the rule. The setup of FreeHand keeps the value that is in
+`~/.freehand/config.json`, so change `reasoning_fallback` in that file.
+
 ## Add-ons
 
 An add-on is a separate program with its own command. `arc` does not include

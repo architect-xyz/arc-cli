@@ -287,7 +287,8 @@ pub struct JobDetail {
 pub struct JobCharge {
     pub cap_usd: f64,
     pub estimated_usd: f64,
-    pub fee_usd: f64,
+    #[serde(default)]
+    pub fee_usd: Option<f64>,
     pub credits_usd: f64,
     pub total_usd: f64,
 }

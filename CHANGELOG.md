@@ -4,6 +4,14 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.9.0 -- 2026-12-30
+
+### Added
+
+- read a job that has no fee
+- add arc enable for add-ons that download on demand
+
+
 ## 5.8.0 -- 2026-12-23
 
 ### Added
