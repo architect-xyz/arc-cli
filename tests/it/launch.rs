@@ -404,3 +404,29 @@ fn a_worktree_of_another_branch_is_checked_for_a_key_of_its_own() {
     assert!(error.contains("AIDER_OPENAI_API_KEY"), "{error}");
     assert!(!world.dir.path().join("record/env").exists());
 }
+
+#[test]
+fn a_run_that_stops_before_the_tool_starts_ends_its_session_key() {
+    let world = World::new();
+    world.fake_tool("codex");
+    std::fs::write(world.home().join("makes_session_keys"), "").unwrap();
+    for (args, starts) in [
+        (&["--filter", "foo=bar", "codex"][..], false),
+        (&["codex"][..], true),
+    ] {
+        let output = world.arc().arg("run").args(args).output().unwrap();
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.success(), starts, "{error}");
+        let log = world.home().join("session_keys");
+        let requests = std::fs::read_to_string(&log).unwrap_or_default();
+        assert_eq!(
+            requests.lines().collect::<Vec<_>>(),
+            [
+                "POST /v1/exchange/session-keys HTTP/1.1",
+                "DELETE /v1/exchange/session-keys/child HTTP/1.1",
+            ],
+            "{error}"
+        );
+        std::fs::remove_file(log).unwrap();
+    }
+}

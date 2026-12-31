@@ -203,6 +203,15 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         }
     }
     let request = String::from_utf8_lossy(&request);
+    if request.contains(" /v1/exchange/session-keys") {
+        let line = request.lines().next().unwrap_or_default();
+        let mut log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(site.with_file_name("session_keys"))
+            .unwrap();
+        writeln!(log, "{line}").unwrap();
+    }
     if let Some(path) = request.strip_prefix("GET /cli/")
         && let Some((path, _)) = path.split_once(' ')
         && let Ok(file) = std::fs::read(site.join("cli").join(path))
@@ -224,6 +233,17 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         ("200 OK", "", models_json())
     } else if request.starts_with("POST /v1/exchange/dry-run") {
         dry_run(&request)
+    } else if request.starts_with("POST /v1/exchange/session-keys ")
+        && site.with_file_name("makes_session_keys").exists()
+    {
+        (
+            "201 Created",
+            "",
+            r#"{"key_id":"child","api_key":"sk-child","expires_at":"2026-11-07T00:00:00Z"}"#
+                .to_string(),
+        )
+    } else if request.starts_with("DELETE /v1/exchange/session-keys/") {
+        ("204 No Content", "", String::new())
     } else if request.starts_with("POST /v1/messages") {
         (
             "200 OK",

@@ -469,152 +469,158 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
     // The agent gets a key for this run alone, when the exchange makes one.
     let session = session::key::mint(settings, key, tool.id).await;
     let key = session.as_ref().map_or(key, SessionKey::api_key);
-    let model = models.main.clone();
-    let filter = settings.model_filter(request.filter.as_deref())?;
-    let project = record::link::resolve(settings, request.project.as_deref())?;
-    let recorder = start_recording(settings, tool, project.as_ref(), request.no_record).await;
-    let base_url = recorder
-        .as_ref()
-        .map_or_else(|| settings.base_url.clone(), Recorder::url);
-    let mut launch = launch(
-        settings,
-        &base_url,
-        key,
-        &model,
-        request.cap_usd,
-        filter.as_deref(),
-    );
-    launch.tag = project.as_ref().map(|link| link.tag.as_str());
-    launch.subagent_model = models.subagent.as_deref();
-    launch.auto_mode_model = models.auto_mode.as_deref();
-    launch.long_context = &long;
-    let (window, output) = limits_for(settings, cards.as_deref(), &model);
-    launch.context_tokens = window;
-    launch.output_tokens = output;
-    let catalog = if tool.caps.catalog {
-        models::fetch_with_routers(settings, launch.filter, Duration::from_secs(3))
-            .await
-            .unwrap_or_else(|e| {
-                eprintln!(
-                    "{} cannot read the model list, so {} lists {} only: {e:#}",
-                    style("note:").yellow().bold(),
-                    tool.name,
-                    model
-                );
-                vec![]
-            })
-    } else {
-        vec![]
-    };
-    launch.catalog = &catalog;
-    launch.claude_home = claude_home.as_ref();
-    launch.claude_start = claude_start;
-    launch.add_mcp = adds_mcp(tool, &home, claude_home.as_ref());
-    let mut plan = tool.plan(&launch).context("this tool has no plan")?;
-    if tool.id == "opencode" {
-        harness::agents::opencode::fit_version(&mut plan, &launch, &args).await;
-    }
-    // Every agent learns where its key works, whatever the tool reads.
-    if plan.env.get(harness::BASE_URL_VAR).is_none() {
-        plan.env.set(harness::BASE_URL_VAR, base_url.clone());
-    }
-    write_files(&plan)?;
-    for flag in harness::clashes(&plan, &args) {
-        eprintln!(
-            "{} `{flag}` is already set by arc for {}. Your copy goes to the tool too, and it may override the exchange setup.",
-            style("note:").yellow().bold(),
-            tool.name
+    // Each `?` in this block returns here, so the key ends on an early error too.
+    let ran: Result<_> = async {
+        let model = models.main.clone();
+        let filter = settings.model_filter(request.filter.as_deref())?;
+        let project = record::link::resolve(settings, request.project.as_deref())?;
+        let recorder = start_recording(settings, tool, project.as_ref(), request.no_record).await;
+        let base_url = recorder
+            .as_ref()
+            .map_or_else(|| settings.base_url.clone(), Recorder::url);
+        let mut launch = launch(
+            settings,
+            &base_url,
+            key,
+            &model,
+            request.cap_usd,
+            filter.as_deref(),
         );
-    }
-    if tool.kind == Kind::LaunchAfterSetup {
-        eprintln!(
-            "{} {} needs one-time setup. If it fails to find the provider, run `arc connect {}`.",
-            style("note:").yellow().bold(),
-            tool.name,
-            tool.id
-        );
-    }
-    announce(tool.name, &models.label(), &launch);
-    if let Some(link) = &project {
-        eprintln!(
-            "{} calls count toward the project {}",
-            style("arc").color256(crate::ui::BLUE).bold(),
-            style(&link.slug).bold()
-        );
-    }
-    if launch.filter.is_some() && !tool.caps.model_filter {
-        eprintln!(
-            "{} {} does not read the model list when it starts, so the filter does not change its list. \
-             Use `arc connect {}` for its setup.",
-            style("note:").yellow().bold(),
-            tool.name,
-            tool.id
-        );
-    }
-    if launch.effort.is_some() && !tool.caps.effort {
-        eprintln!(
-            "{} {} sets its own reasoning effort, so `arc config effort` does not change it.",
-            style("note:").yellow().bold(),
-            tool.name
-        );
-    }
-    let install = tool.install().unwrap_or("see the tool's own documentation");
-    let cap = launch.effective_cap_usd();
-    if let Some(layer) = &settings.layer
-        && !layer.current().is_empty()
-    {
-        eprintln!(
-            "{} settings of the project from {}",
-            style("arc").color256(crate::ui::BLUE).bold(),
-            layer.path.display()
-        );
-        if let (Some(_), Some(display)) = (&layer.current().workspace, settings.workspace_display())
-        {
+        launch.tag = project.as_ref().map(|link| link.tag.as_str());
+        launch.subagent_model = models.subagent.as_deref();
+        launch.auto_mode_model = models.auto_mode.as_deref();
+        launch.long_context = &long;
+        let (window, output) = limits_for(settings, cards.as_deref(), &model);
+        launch.context_tokens = window;
+        launch.output_tokens = output;
+        let catalog = if tool.caps.catalog {
+            models::fetch_with_routers(settings, launch.filter, Duration::from_secs(3))
+                .await
+                .unwrap_or_else(|e| {
+                    eprintln!(
+                        "{} cannot read the model list, so {} lists {} only: {e:#}",
+                        style("note:").yellow().bold(),
+                        tool.name,
+                        model
+                    );
+                    vec![]
+                })
+        } else {
+            vec![]
+        };
+        launch.catalog = &catalog;
+        launch.claude_home = claude_home.as_ref();
+        launch.claude_start = claude_start;
+        launch.add_mcp = adds_mcp(tool, &home, claude_home.as_ref());
+        let mut plan = tool.plan(&launch).context("this tool has no plan")?;
+        if tool.id == "opencode" {
+            harness::agents::opencode::fit_version(&mut plan, &launch, &args).await;
+        }
+        // Every agent learns where its key works, whatever the tool reads.
+        if plan.env.get(harness::BASE_URL_VAR).is_none() {
+            plan.env.set(harness::BASE_URL_VAR, base_url.clone());
+        }
+        write_files(&plan)?;
+        for flag in harness::clashes(&plan, &args) {
             eprintln!(
-                "{} spending from {} (the project pins it)",
-                style("arc").color256(crate::ui::BLUE).bold(),
-                style(display).bold()
+                "{} `{flag}` is already set by arc for {}. Your copy goes to the tool too, and it may override the exchange setup.",
+                style("note:").yellow().bold(),
+                tool.name
             );
         }
-    }
-    if repo.is_some() {
-        trust::require(settings)?;
-    }
-    let worktree = match (repo, worktree_name) {
-        (Some(repo), Some(name)) => {
-            let base = request.base.or(settings_worktree.base.clone());
-            let worktree = repo.create(&worktree::Options {
-                name: name.as_deref(),
-                tool: tool.id,
-                base: base.as_deref(),
-            })?;
-            worktree.prepare(&settings_worktree.copy, settings_worktree.setup.as_deref())?;
-            Some(worktree)
+        if tool.kind == Kind::LaunchAfterSetup {
+            eprintln!(
+                "{} {} needs one-time setup. If it fails to find the provider, run `arc connect {}`.",
+                style("note:").yellow().bold(),
+                tool.name,
+                tool.id
+            );
         }
-        _ => None,
-    };
-    let keep = request.keep.or(settings_worktree.keep).unwrap_or(false);
-    let run_dir = worktree.as_ref().map(|worktree| worktree.run_dir());
-    let started = session::now_secs();
-    // A worktree can hold the files of another branch.
-    let checked = match run_dir.as_deref() {
-        Some(run_dir) => refuse_own_keys(tool, claude_home.as_ref(), &home, run_dir).await,
-        None => Ok(()),
-    };
-    let result = match checked {
-        Ok(()) => {
-            supervise(
-                command(&plan, &args, run_dir.as_deref()),
-                &plan.program,
-                install,
-            )
-            .await
+        announce(tool.name, &models.label(), &launch);
+        if let Some(link) = &project {
+            eprintln!(
+                "{} calls count toward the project {}",
+                style("arc").color256(crate::ui::BLUE).bold(),
+                style(&link.slug).bold()
+            );
         }
-        Err(e) => Err(e),
-    };
+        if launch.filter.is_some() && !tool.caps.model_filter {
+            eprintln!(
+                "{} {} does not read the model list when it starts, so the filter does not change its list. \
+                 Use `arc connect {}` for its setup.",
+                style("note:").yellow().bold(),
+                tool.name,
+                tool.id
+            );
+        }
+        if launch.effort.is_some() && !tool.caps.effort {
+            eprintln!(
+                "{} {} sets its own reasoning effort, so `arc config effort` does not change it.",
+                style("note:").yellow().bold(),
+                tool.name
+            );
+        }
+        let install = tool.install().unwrap_or("see the tool's own documentation");
+        let cap = launch.effective_cap_usd();
+        if let Some(layer) = &settings.layer
+            && !layer.current().is_empty()
+        {
+            eprintln!(
+                "{} settings of the project from {}",
+                style("arc").color256(crate::ui::BLUE).bold(),
+                layer.path.display()
+            );
+            if let (Some(_), Some(display)) = (&layer.current().workspace, settings.workspace_display())
+            {
+                eprintln!(
+                    "{} spending from {} (the project pins it)",
+                    style("arc").color256(crate::ui::BLUE).bold(),
+                    style(display).bold()
+                );
+            }
+        }
+        if repo.is_some() {
+            trust::require(settings)?;
+        }
+        let worktree = match (repo, worktree_name) {
+            (Some(repo), Some(name)) => {
+                let base = request.base.or(settings_worktree.base.clone());
+                let worktree = repo.create(&worktree::Options {
+                    name: name.as_deref(),
+                    tool: tool.id,
+                    base: base.as_deref(),
+                })?;
+                worktree.prepare(&settings_worktree.copy, settings_worktree.setup.as_deref())?;
+                Some(worktree)
+            }
+            _ => None,
+        };
+        let keep = request.keep.or(settings_worktree.keep).unwrap_or(false);
+        let run_dir = worktree.as_ref().map(|worktree| worktree.run_dir());
+        let started = session::now_secs();
+        // A worktree can hold the files of another branch.
+        let checked = match run_dir.as_deref() {
+            Some(run_dir) => refuse_own_keys(tool, claude_home.as_ref(), &home, run_dir).await,
+            None => Ok(()),
+        };
+        let result = match checked {
+            Ok(()) => {
+                supervise(
+                    command(&plan, &args, run_dir.as_deref()),
+                    &plan.program,
+                    install,
+                )
+                .await
+            }
+            Err(e) => Err(e),
+        };
+        Ok((result, worktree, keep, recorder, project, cap, started))
+    }
+    .await;
     if let Some(session) = session {
         session.revoke().await;
     }
+    let (result, worktree, keep, recorder, project, cap, started) = ran?;
     if let Some(worktree) = worktree {
         worktree.finish(keep);
     }
