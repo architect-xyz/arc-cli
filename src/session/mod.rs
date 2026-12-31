@@ -107,21 +107,48 @@ impl Receipt {
     }
 }
 
-/// The receipt of the jobs settled since `since_secs`. The reply is the
-/// exchange's own record, so a request that is still settling is not counted
-/// yet. A person with no key, or with no network, gets `None`.
-pub async fn receipt_since(settings: &Settings, since_secs: u64) -> Option<Receipt> {
+/// The largest page of receipts that the exchange gives.
+const RECEIPT_PAGE: u32 = 500;
+
+/// The receipt of the jobs settled since `since_secs`. With the id of the
+/// session key, it counts the requests of this run alone. Without one, it
+/// counts every request of the workspace. The reply is the exchange's own
+/// record, so a request that is still settling is not counted yet. A person
+/// with no key, or with no network, gets `None`, and so does a run with more
+/// pages than the time allows: a part of a total reads as a wrong total.
+pub async fn receipt_since(
+    settings: &Settings,
+    since_secs: u64,
+    session_key_id: Option<&str>,
+) -> Option<Receipt> {
     let key = settings.api_key.as_deref()?;
     let exchange = Exchange::new(&settings.base_url).ok()?;
     let since_ns = since_secs.saturating_mul(1_000_000_000);
-    let page = tokio::time::timeout(
-        Duration::from_secs(4),
-        exchange.receipts(key, since_ns, 200, None),
-    )
-    .await
-    .ok()?
-    .ok()?;
-    Some(Receipt::from_jobs(&page.receipts))
+    let read = async {
+        let mut jobs = vec![];
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = exchange
+                .receipts(
+                    key,
+                    since_ns,
+                    RECEIPT_PAGE,
+                    cursor.as_deref(),
+                    session_key_id,
+                )
+                .await
+                .ok()?;
+            jobs.extend(page.receipts);
+            cursor = page.next_cursor;
+            if cursor.is_none() {
+                return Some(jobs);
+            }
+        }
+    };
+    let jobs = tokio::time::timeout(Duration::from_secs(4), read)
+        .await
+        .ok()??;
+    Some(Receipt::from_jobs(&jobs))
 }
 
 /// Saves the session as the one to resume. A failure to save is not worth

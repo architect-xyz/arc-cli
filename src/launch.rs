@@ -617,6 +617,7 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
         Ok((result, worktree, keep, recorder, project, cap, started))
     }
     .await;
+    let session_key_id = session.as_ref().map(|s| s.id().to_string());
     if let Some(session) = session {
         session.revoke().await;
     }
@@ -631,7 +632,8 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
     if let Some(home) = &claude_home {
         home.save_choice(settings);
     }
-    finish(settings, tool, &models.label(), cap, started).await;
+    let receipt = session::receipt_since(settings, started, session_key_id.as_deref()).await;
+    finish(settings, tool, &models.label(), cap, started, receipt);
     Ok(code)
 }
 
@@ -726,8 +728,14 @@ fn report_recording(project: &Option<ProjectLink>, summary: Summary) {
 /// Remembers the session, and prints what the exchange settled during it when
 /// a person is watching. The receipt is the exchange's own record, so it
 /// states the charge and does not estimate it.
-async fn finish(settings: &Settings, tool: &Tool, model: &str, cap: Option<f64>, started: u64) {
-    let receipt = session::receipt_since(settings, started).await;
+fn finish(
+    settings: &Settings,
+    tool: &Tool,
+    model: &str,
+    cap: Option<f64>,
+    started: u64,
+    receipt: Option<session::Receipt>,
+) {
     session::remember(
         settings,
         LastSession {

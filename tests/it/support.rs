@@ -242,6 +242,10 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
             r#"{"key_id":"child","api_key":"sk-child","expires_at":"2026-11-07T00:00:00Z"}"#
                 .to_string(),
         )
+    } else if request.starts_with("GET /v1/exchange/receipts?")
+        && site.with_file_name("makes_session_keys").exists()
+    {
+        ("200 OK", "", receipts(&request))
     } else if request.starts_with("DELETE /v1/exchange/session-keys/") {
         ("204 No Content", "", String::new())
     } else if request.starts_with("POST /v1/messages") {
@@ -258,6 +262,29 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         "HTTP/1.1 {status}\r\ncontent-type: application/json\r\n{extra}content-length: {}\r\nconnection: close\r\n\r\n{body}",
         body.len()
     );
+}
+
+/// Two pages of one job each for the session key. Another person of the
+/// workspace made a third job, which only a read with no key id gives.
+fn receipts(request: &str) -> String {
+    let query = request.lines().next().unwrap_or_default();
+    let job = |id: &str| {
+        serde_json::json!({
+            "job_id": id,
+            "created_at": "2026-01-01T00:00:00Z",
+            "outcome": "settled",
+            "buyer_charge_usd": 0.25,
+            "requested_model": "gpt-oss-120b",
+        })
+    };
+    let page = if !query.contains("key_id=child") {
+        serde_json::json!({ "receipts": [job("1"), job("2"), job("of-another-person")] })
+    } else if query.contains("cursor=next") {
+        serde_json::json!({ "receipts": [job("1")] })
+    } else {
+        serde_json::json!({ "receipts": [job("2")], "next_cursor": "next" })
+    };
+    page.to_string()
 }
 
 /// The fake exchange provides every model except one whose name starts with

@@ -397,7 +397,7 @@ async fn jobs(settings: &Settings) -> anyhow::Result<Vec<JobSummary>> {
     let exchange = Exchange::new(&settings.base_url)?;
     let since = session::now_secs().saturating_sub(u64::from(DEFAULT_JOB_DAYS) * 86_400);
     let page = exchange
-        .receipts(key, since.saturating_mul(1_000_000_000), 25, None)
+        .receipts(key, since.saturating_mul(1_000_000_000), 25, None, None)
         .await?;
     Ok(page.receipts)
 }

@@ -171,7 +171,9 @@ exchange setup.
 
 When a tool that `arc` started ends, `arc` prints what the exchange
 settled during the session: the requests, the charge, and the largest charge
-against your cap. It does this at a terminal only.
+against your cap. It does this at a terminal only. The receipt counts the
+requests of the session key of that run. When the run uses the saved key, the
+receipt counts every request of the workspace in that time.
 
 An agent can ask for a reasoning level that an offer does not take. `arc` lets
 the exchange use another level, or no level, for each agent except OpenClaw. The

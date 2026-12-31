@@ -30,6 +30,10 @@ pub struct SessionKey {
 }
 
 impl SessionKey {
+    pub fn id(&self) -> &str {
+        &self.key_id
+    }
+
     pub fn api_key(&self) -> &str {
         &self.api_key
     }

@@ -430,3 +430,24 @@ fn a_run_that_stops_before_the_tool_starts_ends_its_session_key() {
         std::fs::remove_file(log).unwrap();
     }
 }
+
+#[test]
+fn the_receipt_of_a_run_counts_every_request_of_its_own_key_alone() {
+    let world = World::new();
+    world.fake_tool("codex");
+    std::fs::write(world.home().join("makes_session_keys"), "").unwrap();
+    let output = world
+        .arc()
+        .env("INFERENCE_TELEMETRY", "off")
+        .args(["run", "codex"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let saved = world.home_file(".config/arc/config.toml");
+    assert!(saved.contains("requests = 2"), "{saved}");
+    assert!(saved.contains("charged_usd = 0.5"), "{saved}");
+}

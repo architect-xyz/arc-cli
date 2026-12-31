@@ -34,7 +34,7 @@ pub async fn jobs(settings: &Settings, request: Jobs) -> Result<()> {
     let since_ns = since_ns(request.days)?;
     if request.json || !interactive() {
         let page = exchange
-            .receipts(key, since_ns, request.limit, None)
+            .receipts(key, since_ns, request.limit, None, None)
             .await
             .map_err(explain_key)?;
         if request.json {
@@ -54,7 +54,7 @@ pub async fn jobs(settings: &Settings, request: Jobs) -> Result<()> {
     loop {
         if more && (jobs.is_empty() || selected == jobs.len()) {
             let page = exchange
-                .receipts(key, since_ns, request.limit, cursor.as_deref())
+                .receipts(key, since_ns, request.limit, cursor.as_deref(), None)
                 .await
                 .map_err(explain_key)?;
             cursor = page.next_cursor;

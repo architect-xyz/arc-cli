@@ -26,20 +26,23 @@ impl Exchange {
         })
     }
 
-    /// Receipts since `since_ns` (unix nanoseconds), newest first. The key
-    /// needs the `read` or `spend` scope.
+    /// Receipts since `since_ns` (unix nanoseconds), newest first. With
+    /// `made_by`, only those of the requests that the key with that id made.
+    /// The key needs the `read` or `spend` scope.
     pub async fn receipts(
         &self,
         key: &str,
         since_ns: u64,
         limit: u32,
         cursor: Option<&str>,
+        made_by: Option<&str>,
     ) -> Result<JobPage> {
         let mut query = vec![
             ("start_timestamp_ns", since_ns.to_string()),
             ("limit", limit.to_string()),
         ];
         query.extend(cursor.map(|c| ("cursor", c.to_string())));
+        query.extend(made_by.map(|id| ("key_id", id.to_string())));
         send(
             self.http
                 .get(format!("{}/v1/exchange/receipts", self.origin))
