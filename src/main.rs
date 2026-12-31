@@ -109,7 +109,7 @@ async fn run(cli: Cli) -> Result<i32> {
             notice.finish(&path).await;
         }
     };
-    tokio::join!(usage.finish(&mut settings, &result), finish_notice);
+    tokio::join!(usage.finish(&settings, &result), finish_notice);
     result
 }
 

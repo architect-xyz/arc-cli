@@ -119,7 +119,7 @@ impl Run {
     }
 
     /// Sends the event, unless the person turned the events off.
-    pub async fn finish(self, settings: &mut Settings, result: &Result<i32>) {
+    pub async fn finish(self, settings: &Settings, result: &Result<i32>) {
         if !current_state(&settings.config).is_on() {
             return;
         }
@@ -138,11 +138,17 @@ impl Run {
 
 /// Makes the install id and tells the person. If the file cannot be written,
 /// the id is not kept and the next run tries again, so nothing is sent
-/// without the notice having been shown once.
-fn first_run(settings: &mut Settings) {
-    settings.config.install_id = Some(Uuid::new_v4());
-    if settings.save().is_err() {
-        settings.config.install_id = None;
+/// without the notice having been shown once. It reads the file again, because
+/// the command, or another `arc` during a long session, can have changed it.
+fn first_run(settings: &Settings) {
+    let Ok(mut config) = Config::load(&settings.path) else {
+        return;
+    };
+    if config.install_id.is_some() {
+        return;
+    }
+    config.install_id = Some(Uuid::new_v4());
+    if config.save(&settings.path).is_err() {
         return;
     }
     eprintln!("{} {NOTICE}", style("note:").yellow().bold());

@@ -406,6 +406,21 @@ fn a_worktree_of_another_branch_is_checked_for_a_key_of_its_own() {
 }
 
 #[test]
+fn the_first_run_of_an_install_keeps_what_the_run_saved() {
+    let world = World::new();
+    world.fake_tool("codex");
+    let output = world.arc().args(["run", "codex"]).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let saved = world.home_file(".config/arc/config.toml");
+    assert!(saved.contains("install_id"), "{saved}");
+    assert!(saved.contains("[last_session]"), "{saved}");
+}
+
+#[test]
 fn a_run_that_stops_before_the_tool_starts_ends_its_session_key() {
     let world = World::new();
     world.fake_tool("codex");
