@@ -38,7 +38,8 @@ fn guide(launch: &Launch<'_>) -> Guide {
     }
     if let Some(cap) = launch.cap_usd {
         config.push_str(&format!(
-            "openclaw config set plugins.entries.liquid.config.capUsd {cap:.2} --strict-json &&\n"
+            "openclaw config set plugins.entries.liquid.config.capUsd {} --strict-json &&\n",
+            super::super::cap_text(cap)
         ));
     }
     Guide::default()

@@ -429,7 +429,7 @@ impl Launch<'_> {
     }
 
     fn cap_header_value(&self) -> Option<String> {
-        self.effective_cap_usd().map(|cap| format!("{cap:.2}"))
+        self.effective_cap_usd().map(cap_text)
     }
 
     /// The purchasing headers that every coding agent sends: the headers of
@@ -488,10 +488,7 @@ impl Launch<'_> {
     /// The cap for a sample that always shows the header: the cap in force,
     /// else the default that Auto gets.
     fn cap_or_default(&self) -> String {
-        format!(
-            "{:.2}",
-            self.effective_cap_usd().unwrap_or(DEFAULT_AUTO_CAP_USD)
-        )
+        cap_text(self.effective_cap_usd().unwrap_or(DEFAULT_AUTO_CAP_USD))
     }
 
     /// The origin with `/v1`: the base URL for OpenAI clients.
@@ -510,6 +507,17 @@ impl Launch<'_> {
     /// `$ARCHITECT_API_KEY`, for text that a person copies.
     fn key_ref() -> String {
         format!("${KEY_VAR}")
+    }
+}
+
+/// A cap as the text of the header: two decimals, or more when the cap needs
+/// them. Two decimals alone send $0.005 as `0.01`, which is twice the limit.
+pub(crate) fn cap_text(cap: f64) -> String {
+    let cents = format!("{cap:.2}");
+    if cents.parse() == Ok(cap) {
+        cents
+    } else {
+        cap.to_string()
     }
 }
 
@@ -674,6 +682,21 @@ mod tests {
     use super::*;
 
     const KEY: &str = "sk-liquid-SECRET";
+
+    #[test]
+    fn the_cap_header_never_rounds_the_cap() {
+        for (cap, text) in [
+            (1.0, "1.00"),
+            (0.5, "0.50"),
+            (0.29, "0.29"),
+            (0.005, "0.005"),
+            (0.004, "0.004"),
+            (1.999, "1.999"),
+            (0.00001, "0.00001"),
+        ] {
+            assert_eq!(cap_text(cap), text);
+        }
+    }
 
     #[test]
     fn a_flag_that_the_plan_sets_once_is_a_clash() {
