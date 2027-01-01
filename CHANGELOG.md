@@ -4,6 +4,24 @@ Every release of `arc` (named `liquid` in older releases), newest first. Add a
 `## <version> -- <date>` section in the pull request that increases the version.
 The release workflow uses that section as the release notes.
 
+## 5.9.1 -- 2027-01-01
+
+### Changed
+
+- open an agent without a wait for the model list
+- end each command without a 300 ms wait for the usage event
+- give the terminal back sooner when an agent closes
+
+### Fixed
+
+- keep what the first run of an install saved
+- count only the requests of the run in its receipt
+- send the exact request cap
+- end the session key when a run stops early
+- accept a creator id in an allowlist
+- let the arc-cli mirror follow the arc enable change
+
+
 ## 5.9.0 -- 2026-12-30
 
 ### Added
