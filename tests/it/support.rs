@@ -4,6 +4,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 /// The models that the fake exchange lists: id, window, whether it takes tools.
@@ -231,14 +232,7 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
     }
     if request.starts_with("GET /v1/models") && site.with_file_name("slow_models").exists() {
         let started = || site.with_file_name("record").join("env").exists();
-        // Shorter than the 3 seconds after which `arc` uses its saved list.
-        for _ in 0..40 {
-            if started() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-        let order = if started() { "tool" } else { "list" };
+        let order = if soon(started) { "tool" } else { "list" };
         std::fs::write(site.with_file_name("first"), order).unwrap();
     }
     if request.starts_with("GET /v1/exchange/receipts?") {
@@ -248,13 +242,7 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         && site.with_file_name("slow_revoke").exists()
     {
         let asked = || site.with_file_name("receipt_read").exists();
-        for _ in 0..40 {
-            if asked() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-        let order = if asked() { "together" } else { "in turn" };
+        let order = if soon(asked) { "together" } else { "in turn" };
         std::fs::write(site.with_file_name("revoke_and_receipt"), order).unwrap();
     }
     let (status, extra, body) = if request.starts_with("GET /v1/models") {
@@ -290,6 +278,17 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         "HTTP/1.1 {status}\r\ncontent-type: application/json\r\n{extra}content-length: {}\r\nconnection: close\r\n\r\n{body}",
         body.len()
     );
+}
+
+/// Waits up to 2 seconds for `done`. `arc` uses its saved model list after 3
+/// seconds, so this reads the clock: a count of short sleeps can take much
+/// longer on a busy Mac.
+fn soon(done: impl Fn() -> bool) -> bool {
+    let end = Instant::now() + Duration::from_secs(2);
+    while !done() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    done()
 }
 
 /// Two pages of one job each for the session key. Another person of the
