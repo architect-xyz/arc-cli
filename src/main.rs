@@ -47,6 +47,9 @@ use std::io::IsTerminal;
 
 #[tokio::main]
 async fn main() {
+    if telemetry::ran_as_sender().await {
+        return;
+    }
     legacy_env::adopt();
     warn_if_called_by_the_old_name();
     let code = match run(Cli::parse_with_help()).await {
@@ -102,14 +105,10 @@ async fn run(cli: Cli) -> Result<i32> {
     let usage = telemetry::Run::begin(&settings, name, tool);
     let notice = update::Notice::begin(&settings.config, name);
     let result = dispatch(cli, &mut settings).await;
-    // Both waits are network round trips at exit, so they run together.
-    let path = settings.path.clone();
-    let finish_notice = async {
-        if let Some(notice) = notice {
-            notice.finish(&path).await;
-        }
-    };
-    tokio::join!(usage.finish(&settings, &result), finish_notice);
+    usage.finish(&settings, &result);
+    if let Some(notice) = notice {
+        notice.finish(&settings.path).await;
+    }
     result
 }
 

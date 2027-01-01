@@ -402,6 +402,8 @@ arc record off                 # stop recording; arc record forget deletes the q
   name, the id of a known tool, the version, your operating system, whether it
   succeeded, and a random install id. It never sends a prompt, an argument, a
   file path, a model name, a key or a token. The first run sends nothing and
-  prints a notice. `arc telemetry off` turns the events off.
+  prints a notice. `arc telemetry off` turns the events off. A second `arc`
+  process sends the event, so the command does not wait for it. That process
+  ends after 10 seconds or less.
 - `arc record` is separate from the usage event. It keeps your prompts on
   this computer, and only after you give consent for a project.

@@ -9,17 +9,26 @@
 //! a person can opt out before any event leaves the machine. Opt out with
 //! `arc telemetry off`, `INFERENCE_TELEMETRY=off` or `DO_NOT_TRACK=1`.
 //!
-//! A failure to send never changes the result of the command. The send has a
-//! short timeout, because the process ends right after it.
+//! The command does not wait for the network. It gives the event to a second
+//! `arc` process, which sends it, and exits. A failure to send never changes
+//! the result of the command.
 
 use crate::config::{Config, Settings};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use console::style;
 use serde::Serialize;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
-const SEND_TIMEOUT: Duration = Duration::from_millis(300);
+/// Nobody waits for the send, so a slow connection gets time to finish.
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The first argument of the process that sends an event. `arc` starts it, and
+/// no person types it, so the help does not list it.
+const SENDER: &str = "__send-usage-event";
 
 /// The values of `INFERENCE_TELEMETRY` that turn the events off.
 const OFF: &[&str] = &["0", "off", "false", "no", "disabled"];
@@ -87,6 +96,9 @@ pub struct Run {
     started: Instant,
     has_key: bool,
     interactive: bool,
+    /// The path of `arc`, read before the command, because `arc update`
+    /// replaces the file.
+    exe: Option<PathBuf>,
 }
 
 impl Run {
@@ -97,6 +109,7 @@ impl Run {
             started: Instant::now(),
             has_key: settings.api_key.is_some(),
             interactive: crate::ui::interactive(),
+            exe: std::env::current_exe().ok(),
         }
     }
 
@@ -118,8 +131,8 @@ impl Run {
         }
     }
 
-    /// Sends the event, unless the person turned the events off.
-    pub async fn finish(self, settings: &Settings, result: &Result<i32>) {
+    /// Starts the send of the event, unless the person turned the events off.
+    pub fn finish(self, settings: &Settings, result: &Result<i32>) {
         if !current_state(&settings.config).is_on() {
             return;
         }
@@ -131,8 +144,10 @@ impl Run {
             return;
         };
         let event = self.event(id, result);
-        // A refused or lost event is not an error of the command.
-        let _ = send(origin, &event).await;
+        if let Some(exe) = &self.exe {
+            // A lost event is not an error of the command.
+            let _ = hand_over(exe, origin, &event);
+        }
     }
 }
 
@@ -154,13 +169,54 @@ fn first_run(settings: &Settings) {
     eprintln!("{} {NOTICE}", style("note:").yellow().bold());
 }
 
-async fn send(origin: &str, event: &Event) -> Result<()> {
+/// Starts the process that sends `event`. It holds no stream of this command,
+/// so a script that reads the output does not wait for it. It is in a process
+/// group of its own, so Ctrl-C in the terminal does not stop it.
+fn hand_over(exe: &Path, origin: &str, event: &Event) -> Result<()> {
+    let body = serde_json::to_vec(event)?;
+    let mut command = Command::new(exe);
+    command
+        .arg(SENDER)
+        .arg(format!("{}/v1/cli/events", origin.trim_end_matches('/')))
+        .current_dir(std::env::temp_dir())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut sender = command.spawn()?;
+    sender
+        .stdin
+        .take()
+        .context("the sender has no input")?
+        .write_all(&body)?;
+    Ok(())
+}
+
+/// Sends the event on standard input when this process is the sender. Returns
+/// whether it is, because the sender runs no command.
+pub async fn ran_as_sender() -> bool {
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() != Some(SENDER) {
+        return false;
+    }
+    let mut body = vec![];
+    if let Some(url) = args.next()
+        && std::io::stdin().read_to_end(&mut body).is_ok()
+    {
+        let _ = send(&url, body).await;
+    }
+    true
+}
+
+async fn send(url: &str, body: Vec<u8>) -> Result<()> {
     let http = reqwest::Client::builder()
         .user_agent(concat!("arc-cli/", env!("CARGO_PKG_VERSION")))
         .timeout(SEND_TIMEOUT)
         .build()?;
-    http.post(format!("{}/v1/cli/events", origin.trim_end_matches('/')))
-        .json(event)
+    http.post(url)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(body)
         .send()
         .await?
         .error_for_status()?;
