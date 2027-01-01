@@ -409,15 +409,23 @@ async fn models_rows(settings: &Settings) -> anyhow::Result<Vec<ModelRow>> {
         .user_agent(concat!("arc-cli/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(12))
         .build()?;
-    let entries: Vec<Entry> = http
-        .get(format!("{}/v1/exchange/models", settings.base_url))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let directory = async {
+        let answer = http
+            .get(format!("{}/v1/exchange/models", settings.base_url))
+            .send()
+            .await?
+            .error_for_status()?;
+        anyhow::Ok(answer.json::<Vec<Entry>>().await?)
+    };
+    // A person waits for all three, so they travel together. Only the directory
+    // can fail the tab, and then it fails at once.
+    let (entries, cards, mut stats) = tokio::try_join!(
+        directory,
+        async { Ok(models::fetch(settings, None, Duration::from_secs(8)).await) },
+        async { Ok(market::fetch(settings).await) },
+    )?;
     let mut rows: Vec<ModelRow> = vec![];
-    if let Ok(cards) = models::fetch(settings, None, Duration::from_secs(8)).await {
+    if let Ok(cards) = cards {
         rows.extend(
             cards
                 .into_iter()
@@ -425,7 +433,6 @@ async fn models_rows(settings: &Settings) -> anyhow::Result<Vec<ModelRow>> {
                 .map(|card| ModelRow::router(card.id, card.max_input_tokens)),
         );
     }
-    let mut stats = market::fetch(settings).await;
     rows.extend(entries.into_iter().filter_map(Entry::row).map(|mut row| {
         if let Some(stat) = stats.remove(&row.id) {
             row.cache_read = stat.cache_read;
@@ -477,6 +484,54 @@ async fn models_rows(settings: &Settings) -> anyhow::Result<Vec<ModelRow>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// An exchange that gives no answer until it holds six requests.
+    async fn exchange_that_waits_for_six() -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let six = std::sync::Arc::new(tokio::sync::Barrier::new(6));
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let six = six.clone();
+                tokio::spawn(async move {
+                    let mut request = [0u8; 4096];
+                    let read = socket.read(&mut request).await.unwrap();
+                    let request = String::from_utf8_lossy(&request[..read]).to_string();
+                    six.wait().await;
+                    let body = match request.split(' ').nth(1).unwrap() {
+                        "/v1/exchange/models" => r#"[{"model": "glm-5.3"}]"#,
+                        "/v1/models" => r#"{"data": []}"#,
+                        "/v1/exchange/throughput" | "/v1/exchange/book" => "[]",
+                        _ => "{}",
+                    };
+                    let reply = format!(
+                        "HTTP/1.1 200 X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = socket.write_all(reply.as_bytes()).await;
+                });
+            }
+        });
+        origin
+    }
+
+    #[tokio::test]
+    async fn the_models_tab_sends_all_its_reads_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = crate::config::Config {
+            api_key: Some("sk-architect-test".into()),
+            base_url: Some(exchange_that_waits_for_six().await),
+            ..Default::default()
+        };
+        let settings = Settings::resolve(config, dir.path().join("config.toml"), |_| None);
+        let rows = tokio::time::timeout(Duration::from_secs(5), models_rows(&settings))
+            .await
+            .expect("a read waited for the answer of another read")
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "glm-5.3");
+    }
 
     #[test]
     fn a_model_that_is_not_for_chat_is_left_out() {
