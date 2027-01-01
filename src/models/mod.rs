@@ -56,6 +56,9 @@ const FRESH: Duration = Duration::from_secs(60);
 /// When the exchange cannot be reached, a saved list this old still answers.
 const STALE: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// A tool runs during the refresh of its saved list, so nobody waits for it.
+const REFRESH: Duration = Duration::from_secs(20);
+
 /// Reads the list that a tool would read with `filter`. Router models and
 /// presets come first, because a person usually wants one of them.
 ///
@@ -75,6 +78,29 @@ pub async fn fetch(settings: &Settings, filter: Option<&str>, wait: Duration) ->
         }
         Err(e) => cache.read(STALE).ok_or(e),
     }
+}
+
+/// [`fetch`] for the launch of a tool, which must not wait for the exchange. A
+/// saved list of the last day answers at once, and a new list replaces it
+/// while the tool runs. When the saved list does not have each of `names`, the
+/// exchange answers, because a person can name a model that is new.
+pub async fn fetch_for_launch(
+    settings: &Settings,
+    names: &[&str],
+    wait: Duration,
+) -> Result<Vec<Card>> {
+    let key = settings.require_key()?;
+    let cache = Cache::new(settings, key, None);
+    if cache.read(FRESH).is_none()
+        && let Some(cards) = cache.read(STALE)
+        && names.iter().all(|name| find(&cards, name).is_some())
+    {
+        let settings = settings.clone();
+        // An error keeps the saved list, and the next launch tries again.
+        tokio::spawn(async move { fetch(&settings, None, REFRESH).await.is_ok() });
+        return Ok(cards);
+    }
+    fetch(settings, None, wait).await
 }
 
 async fn fetch_live(

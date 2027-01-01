@@ -467,6 +467,59 @@ fn the_receipt_of_a_run_counts_every_request_of_its_own_key_alone() {
     assert!(saved.contains("charged_usd = 0.5"), "{saved}");
 }
 
+/// The saved model list of `world`, one hour old and without `missing`.
+fn age_the_model_list(world: &World, missing: &str) -> std::path::PathBuf {
+    let mut lists = std::fs::read_dir(world.home().join(".config/arc/cache")).unwrap();
+    let path = lists.next().unwrap().unwrap().path();
+    let mut saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    saved["at"] = (saved["at"].as_u64().unwrap() - 3600).into();
+    saved["cards"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|card| card["id"] != missing);
+    std::fs::write(&path, saved.to_string()).unwrap();
+    path
+}
+
+#[test]
+fn a_tool_starts_from_the_saved_model_list_and_a_new_list_replaces_it() {
+    let world = World::new();
+    world.fake_claude();
+    let bin = world.home().join("bin");
+    std::fs::rename(bin.join("claude"), bin.join("codex")).unwrap();
+    let run = |during: &str| {
+        let output = world
+            .arc()
+            .env("DURING", during)
+            .args(["run", "codex"])
+            .output()
+            .unwrap();
+        let notes = String::from_utf8_lossy(&output.stderr).to_string();
+        assert!(output.status.success(), "{notes}");
+        std::fs::remove_file(world.home().join("record/env")).unwrap();
+    };
+    run("");
+    std::fs::write(world.home().join("slow_models"), "").unwrap();
+
+    let list = age_the_model_list(&world, "no-tools");
+    let aged = std::fs::read_to_string(&list).unwrap();
+    run(&format!(
+        "for i in $(seq 100); do grep -q no-tools '{}' && break; sleep 0.1; done",
+        list.display()
+    ));
+    assert_eq!(world.home_file("first"), "tool", "the tool did not wait");
+    assert_ne!(std::fs::read_to_string(&list).unwrap(), aged);
+
+    age_the_model_list(&world, "architect.auto");
+    run("");
+    assert_eq!(
+        world.home_file("first"),
+        "list",
+        "a model that the saved list does not have needs the new list"
+    );
+}
+
 #[test]
 fn a_run_reads_its_receipt_while_the_session_key_ends() {
     let world = World::new();

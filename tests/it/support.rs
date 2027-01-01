@@ -229,6 +229,18 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         let _ = stream.write_all(&file);
         return;
     }
+    if request.starts_with("GET /v1/models") && site.with_file_name("slow_models").exists() {
+        let started = || site.with_file_name("record").join("env").exists();
+        // Shorter than the 3 seconds after which `arc` uses its saved list.
+        for _ in 0..40 {
+            if started() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let order = if started() { "tool" } else { "list" };
+        std::fs::write(site.with_file_name("first"), order).unwrap();
+    }
     if request.starts_with("GET /v1/exchange/receipts?") {
         std::fs::write(site.with_file_name("receipt_read"), "").unwrap();
     }

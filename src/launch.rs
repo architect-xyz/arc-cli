@@ -442,13 +442,13 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
         _ => (spec, Start::default()),
     };
     let models = Models::resolve(settings, tool, request.model.as_deref(), spec)?;
-    let cards = models::fetch(settings, None, Duration::from_secs(3))
-        .await
-        .ok();
     let names: Vec<&str> = std::iter::once(models.main.as_str())
         .chain(models.subagent.as_deref())
         .chain(models.auto_mode.as_deref())
         .collect();
+    let cards = models::fetch_for_launch(settings, &names, Duration::from_secs(3))
+        .await
+        .ok();
     refuse_unknown_models(settings, cards.as_deref(), &names).await?;
     let long = match tool.id {
         "claude-code" => long_names(cards.as_deref(), &names),
@@ -493,7 +493,13 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
         let (window, output) = limits_for(settings, cards.as_deref(), &model);
         launch.context_tokens = window;
         launch.output_tokens = output;
-        let catalog = if tool.caps.catalog {
+        let catalog = if !tool.caps.catalog {
+            vec![]
+        } else if launch.filter.is_none()
+            && let Some(cards) = &cards
+        {
+            cards.clone()
+        } else {
             models::fetch_with_routers(settings, launch.filter, Duration::from_secs(3))
                 .await
                 .unwrap_or_else(|e| {
@@ -505,8 +511,6 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
                     );
                     vec![]
                 })
-        } else {
-            vec![]
         };
         launch.catalog = &catalog;
         launch.claude_home = claude_home.as_ref();
