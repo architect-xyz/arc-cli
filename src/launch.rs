@@ -618,9 +618,23 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
     }
     .await;
     let session_key_id = session.as_ref().map(|s| s.id().to_string());
-    if let Some(session) = session {
-        session.revoke().await;
-    }
+    // A person waits for both answers, so they travel together. The saved key
+    // reads the receipt, so the end of the session key does not stop the read.
+    let (receipt, ()) = tokio::join!(
+        async {
+            match &ran {
+                Ok((Ok(_), .., started)) => {
+                    session::receipt_since(settings, *started, session_key_id.as_deref()).await
+                }
+                _ => None,
+            }
+        },
+        async {
+            if let Some(session) = session {
+                session.revoke().await;
+            }
+        }
+    );
     let (result, worktree, keep, recorder, project, cap, started) = ran?;
     if let Some(worktree) = worktree {
         worktree.finish(keep);
@@ -632,7 +646,6 @@ pub async fn run(settings: &Settings, request: Request) -> Result<i32> {
     if let Some(home) = &claude_home {
         home.save_choice(settings);
     }
-    let receipt = session::receipt_since(settings, started, session_key_id.as_deref()).await;
     finish(settings, tool, &models.label(), cap, started, receipt);
     Ok(code)
 }

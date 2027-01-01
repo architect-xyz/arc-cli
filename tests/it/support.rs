@@ -229,6 +229,22 @@ fn answer(stream: &mut std::net::TcpStream, site: &Path) {
         let _ = stream.write_all(&file);
         return;
     }
+    if request.starts_with("GET /v1/exchange/receipts?") {
+        std::fs::write(site.with_file_name("receipt_read"), "").unwrap();
+    }
+    if request.starts_with("DELETE /v1/exchange/session-keys/")
+        && site.with_file_name("slow_revoke").exists()
+    {
+        let asked = || site.with_file_name("receipt_read").exists();
+        for _ in 0..40 {
+            if asked() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let order = if asked() { "together" } else { "in turn" };
+        std::fs::write(site.with_file_name("revoke_and_receipt"), order).unwrap();
+    }
     let (status, extra, body) = if request.starts_with("GET /v1/models") {
         ("200 OK", "", models_json())
     } else if request.starts_with("POST /v1/exchange/dry-run") {

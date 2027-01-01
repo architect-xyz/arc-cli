@@ -466,3 +466,16 @@ fn the_receipt_of_a_run_counts_every_request_of_its_own_key_alone() {
     assert!(saved.contains("requests = 2"), "{saved}");
     assert!(saved.contains("charged_usd = 0.5"), "{saved}");
 }
+
+#[test]
+fn a_run_reads_its_receipt_while_the_session_key_ends() {
+    let world = World::new();
+    world.fake_tool("codex");
+    for file in ["makes_session_keys", "slow_revoke"] {
+        std::fs::write(world.home().join(file), "").unwrap();
+    }
+    started(&world, "codex", &[]);
+    assert_eq!(world.home_file("revoke_and_receipt"), "together");
+    let saved = world.home_file(".config/arc/config.toml");
+    assert!(saved.contains("requests = 2"), "{saved}");
+}
