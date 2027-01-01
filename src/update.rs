@@ -22,7 +22,11 @@ const DAY: u64 = 24 * 3600;
 #[derive(Deserialize)]
 struct Release {
     version: String,
+    /// Archives that also hold `liquid`, the old name, which an old version installs.
     assets: Assets,
+    /// Archives that hold only `arc`. A release before them does not have this field.
+    #[serde(default)]
+    arc_assets: Assets,
     /// The CLI's changes in each release, by version.
     #[serde(default)]
     changes: BTreeMap<String, Vec<String>>,
@@ -71,11 +75,15 @@ async fn update_arc() -> Result<Option<PathBuf>> {
         );
         return Ok(None);
     }
-    let asset = newest.assets.get(TARGET).with_context(|| {
-        format!(
-            "arc has no build for {TARGET}. See {origin}/install.sh for the systems it supports."
-        )
-    })?;
+    let asset = newest
+        .arc_assets
+        .get(TARGET)
+        .or_else(|| newest.assets.get(TARGET))
+        .with_context(|| {
+            format!(
+                "arc has no build for {TARGET}. See {origin}/install.sh for the systems it supports."
+            )
+        })?;
     let exe = std::env::current_exe()
         .and_then(fs::canonicalize)
         .context("cannot find the path of arc")?;

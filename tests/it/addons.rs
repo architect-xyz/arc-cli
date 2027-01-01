@@ -186,6 +186,15 @@ fn update_replaces_an_enabled_add_on_and_adds_no_other() {
 
 #[test]
 fn a_new_arc_updates_the_add_ons() {
+    a_new_arc_installs(false);
+}
+
+#[test]
+fn an_update_takes_the_archive_that_holds_only_arc() {
+    a_new_arc_installs(true);
+}
+
+fn a_new_arc_installs(small: bool) {
     let world = World::new();
     let site = Site(&world);
     site.release("0.1.0", 1);
@@ -196,18 +205,26 @@ fn a_new_arc_updates_the_add_ons() {
         b"#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > \"$RECORD/args\"\n",
     );
     site.write("arc.tar.gz", &new);
-    let manifest = serde_json::json!({
-        "version": "999.0.0",
-        "assets": { TARGET: {
-            "path": "arc.tar.gz",
-            "sha256": hex::encode(Sha256::digest(&new)),
-        }},
-    });
+    let asset = serde_json::json!({ TARGET: {
+        "path": "arc.tar.gz",
+        "sha256": hex::encode(Sha256::digest(&new)),
+    }});
+    let both = serde_json::json!({ TARGET: { "path": "both.tar.gz", "sha256": "" } });
+    let manifest = match small {
+        true => serde_json::json!({ "version": "999.0.0", "assets": both, "arc_assets": asset }),
+        false => serde_json::json!({ "version": "999.0.0", "assets": asset }),
+    };
     site.write("latest.json", manifest.to_string().as_bytes());
 
-    // `arc update` replaces its own file, so it runs from a copy.
+    // `arc update` replaces its own file, so it runs from a copy. `cp` makes the
+    // copy, because Linux does not start a file that a process has open to write,
+    // and a process that another test starts can hold an open file of this one.
     let copy = world.home().join("arc-copy");
-    std::fs::copy(env!("CARGO_BIN_EXE_arc"), &copy).unwrap();
+    let made = Command::new("cp")
+        .args([Path::new(env!("CARGO_BIN_EXE_arc")), &copy])
+        .status()
+        .unwrap();
+    assert!(made.success());
     let output = Command::new(&copy)
         .arg("update")
         .current_dir(world.home())

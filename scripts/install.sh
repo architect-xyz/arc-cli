@@ -35,17 +35,22 @@ if [ -z "$version" ]; then
 fi
 version="${version#v}"
 
-# A release before the rename names its archive `liquid-<version>-<target>.tar.gz`.
-archive="arc-$version-$target.tar.gz"
-if ! curl -fsI "$origin/v$version/$archive" >/dev/null 2>&1; then
-  archive="liquid-$version-$target.tar.gz"
-fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# One `curl` gets both files on one connection. Its status is that of the last one.
+download() {
+  curl -fsSL "$origin/v$version/$1.sha256" -o "$tmp/$1.sha256" "$origin/v$version/$1" -o "$tmp/$1"
+}
+
 echo "downloading arc $version for $target"
-curl -fsSL "$origin/v$version/$archive" -o "$tmp/$archive" || fail "no build at $origin/v$version/$archive"
-curl -fsSL "$origin/v$version/$archive.sha256" -o "$tmp/$archive.sha256" || fail "no checksum for $archive"
+archive="arc-$version-$target.tar.gz"
+if ! download "$archive" 2>/dev/null; then
+  # A release before the rename has only this archive.
+  archive="liquid-$version-$target.tar.gz"
+  download "$archive" || fail "no build at $origin/v$version/$archive"
+fi
+[ -s "$tmp/$archive.sha256" ] || fail "no checksum for $archive"
 
 expected="$(cut -d ' ' -f 1 "$tmp/$archive.sha256")"
 if command -v sha256sum >/dev/null; then
