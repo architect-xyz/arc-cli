@@ -42,8 +42,10 @@ scripts/          the installer
 
 ## How an add-on works
 
-An add-on is a program with the name `arc-<add-on>`. Its code is not in this
-package. `src/addons.rs` holds the list of the add-ons.
+An add-on is a program with the name `arc-<add-on>`. Its code is a package of its
+own in `addons/<add-on>/`, with its own version. `src/addons.rs` holds the list of
+the add-ons. `protocol` in the `Cargo.toml` of the package is the protocol that it
+speaks.
 
 `arc enable` reads `addons/<add-on>/latest.json` on the release site, which is
 `INFERENCE_CLI_URL` or the default of the installer:

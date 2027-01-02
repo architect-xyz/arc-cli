@@ -12,8 +12,9 @@ repository = "https://github.com/architect-xyz/arc-cli"
 version = "5.9.1"
 
 # This package is its own workspace, so that a copy inside a larger repository
-# builds with this lock file.
+# builds with this lock file. The members are the add-ons of `arc enable`.
 [workspace]
+members = ["addons/provider"]
 
 [[bin]]
 name = "arc"

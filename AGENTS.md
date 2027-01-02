@@ -5,7 +5,8 @@ Guidance for AI coding agents that work in this repository.
 ## Project
 
 `arc` is the command-line tool for [Architect Inference](https://inference.ai.exchange),
-an auction exchange for LLM inference. It is one Rust package. It starts coding
+an auction exchange for LLM inference. The root of the
+workspace is the `arc` package, and `addons/` holds the add-ons. It starts coding
 agents with the exchange as their provider, and it manages keys, balance and
 settings.
 

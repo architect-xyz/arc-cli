@@ -1,0 +1,47 @@
+[package]
+description = "The arc provider command: answer reservation requests and manage a provider on the Architect Inference exchange"
+edition = "2024"
+homepage = "https://inference.ai.exchange"
+license = "Apache-2.0"
+name = "arc-provider"
+publish = false
+repository = "https://github.com/architect-xyz/arc-cli"
+version = "0.1.0"
+
+# The version of the contract with `arc`. See "How an add-on works" in
+# docs/architecture.md. The release workflow writes it to latest.json.
+[package.metadata.addon]
+protocol = 2
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive", "env"] }
+dialoguer = { version = "0.12", default-features = false }
+reqwest = { version = "0.12", default-features = false, features = [
+  "json",
+  "rustls-tls",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.41", features = ["full"] }
+
+[dev-dependencies]
+axum = "0.8.3"
+tempfile = "3"
+
+[lints.clippy]
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+dbg_macro = "warn"
+float_cmp = "warn"
+if_let_mutex = "warn"
+large_futures = "warn"
+let_underscore_future = "warn"
+mem_forget = "warn"
+rc_mutex = "warn"
+unused_result_ok = "warn"
+
+# A doc link to an item that does not exist shows as plain text, so a link to a
+# removed name looks correct. This lint is an error so that somebody sees it.
+[lints.rustdoc]
+broken_intra_doc_links = "deny"

@@ -339,6 +339,58 @@ arc login --provider    # sell: a sign-in for the providers of a workspace
   `--base-url` changes the exchange of your other sign-in, so it does not work
   with `--provider`.
 
+## Provider commands
+
+`arc provider` answers the reservation requests of a provider. Enable the add-on
+and sign in first:
+
+```bash
+arc enable provider
+arc login --provider
+arc provider requests                                      # the open requests
+arc provider request 3f2a                                  # one request and its terms
+arc provider quote 3f2a --input 0.10 --output 0.40         # offer prices
+arc provider decline 3f2a -m "No capacity in March"
+arc provider messages 3f2a                                 # read the conversation
+arc provider reply 3f2a "We can start on the 1st"
+arc provider revisions 3f2a                                # each revision of your quote
+arc provider contracts
+```
+
+Manage the provider with these commands:
+
+```bash
+arc provider deployments
+arc provider link 7c1d my-deployment       # serve a contract with a deployment
+arc provider listings                      # the open listings
+arc provider listings post --deployment my-deployment \
+  --input 0.10 --output 0.40 --cache-read 0.01 \
+  --uptime 99.9 --requests-per-day 100000 \
+  --size spend=100,rpd=2000,rpm=300,months=3
+arc provider listings close 9e0b
+arc provider bulk-prices set gpt-oss-120b --input 0.10 --output 0.40
+arc provider bulk-prices remove gpt-oss-120b
+arc provider pause                         # disconnect the agent, remove its offers
+arc provider resume
+```
+
+- Name a request by its id, or by the start of it.
+- A price is in USD for 1M tokens, with at most 9 decimal places.
+- A quote offers the terms that the buyer asked for. The buyer can accept it at
+  once, so `arc` asks before it sends one. Add `--yes` to send without a question.
+- To offer other terms, run `quote` with `--dry-run` and save the JSON. Change it,
+  then send it with `--file`. Use a file also for a request that is not for tokens.
+- If the workspace has more than one provider, add `--provider <handle>` or set
+  `INFERENCE_PROVIDER`. `arc provider list` shows the handles.
+- A buyer can buy a size of a listing at once, with no quote. Give `--size` one
+  time for each size: the USD of each month, the requests of each day, the requests of each
+  minute and the months. `tpm` sets the tokens of each minute.
+- A bulk price is a guide and not an offer. Leave out the prices of `set` to list
+  a model with no price.
+- `--json` prints the answer of the exchange, for a script.
+- The schedule signature, payouts, provider keys and access are in the web
+  application only.
+
 ## Project keys
 
 A folder that is linked to a project spends with the key that
