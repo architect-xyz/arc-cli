@@ -814,25 +814,15 @@ pub async fn exec(
 /// Runs the program of an add-on. With a key, the add-on gets a session key
 /// that ends when the add-on stops.
 pub async fn run_addon(
-    settings: &Settings,
     name: &str,
     program: &Path,
     args: &[String],
-    key: Option<&str>,
-    env: impl FnOnce(Option<&str>) -> harness::env::Env,
+    env: &harness::env::Env,
 ) -> Result<i32> {
-    let session = match key {
-        Some(key) => session::key::mint(settings, key, name).await,
-        None => None,
-    };
     let mut command = Command::new(program);
     command.args(args);
-    env(session.as_ref().map(SessionKey::api_key).or(key)).apply(&mut command);
-    let result = supervise(command, name, &format!("arc enable {name}")).await;
-    if let Some(session) = session {
-        session.revoke().await;
-    }
-    result
+    env.apply(&mut command);
+    supervise(command, name, &format!("arc enable {name}")).await
 }
 
 fn command(plan: &Plan, extra: &[String], dir: Option<&Path>) -> Command {

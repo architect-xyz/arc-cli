@@ -108,7 +108,7 @@ exits.
 | `arc api <METHOD> <path>`                       | Send one request to the exchange with the key and the origin added. |
 | `arc setup`                                     | Guided first run: sign in, pick the default agent, ranking and cap, connect MCP, save the project file. Needs a terminal. |
 | `arc login`, `logout`                           | Sign in with the browser, with a key for this computer. Remove both. |
-| `arc login --provider`                          | Sign in to answer reservations for a provider. See [Provider sign-in](#provider-sign-in). |
+| `arc login --provider`                          | Sign in to answer reservations for a provider and to manage it. See [Provider sign-in](#provider-sign-in). |
 | `arc keys list`, `create`, `revoke`             | Manage API keys. Needs `arc login --keys`.                    |
 | `arc workspace balance`, `usage`                | Read the money of the workspace. Needs `arc login`.           |
 | `arc job [id]`                                  | Pick a settled job and read its receipt.                         |
@@ -203,7 +203,8 @@ arc disable provider   # remove it
   never from `PATH`.
 - Each argument after the name goes to the add-on unchanged. Put a flag of
   `arc` before the name: `arc --workspace acme provider`.
-- The add-on gets an API key in its environment only, as a coding agent does.
+- The add-on gets the sign-in of `arc login --provider` in its environment only.
+  It never gets your API key.
 - `arc update` also updates the add-ons that you enabled.
 
 ## Desktop apps
@@ -318,18 +319,20 @@ to run there until you add `--global`.
 ## Provider sign-in
 
 `arc login` is for a person who buys inference. `arc login --provider` is for a
-person who answers reservations for a provider. Both open the browser, and you
+person who answers reservations for a provider and manages it. Both open the browser, and you
 can use one or both, in any order.
 
 ```bash
 arc login               # buy: a sign-in, and a key for coding agents
-arc login --provider    # sell: a sign-in for the reservations of a provider
+arc login --provider    # sell: a sign-in for the providers of a workspace
 ```
 
 - Pick the workspace that owns the provider. You must be an owner or admin of it.
 - `arc` keeps this sign-in apart. Your other sign-in, your keys and the active
   workspace do not change, and no coding agent uses it.
 - `arc` keeps one provider sign-in. A new one replaces it.
+- A sign-in from `arc` 5.9 or older can answer reservations only. Run
+  `arc login --provider` again to manage deployments, listings and prices.
 - `arc whoami` shows both. `arc logout` removes both, and `arc logout
   <workspace>` removes the ones of that workspace.
 - To use a local stack, set `INFERENCE_ACCOUNT_URL` and `INFERENCE_APP_URL`.

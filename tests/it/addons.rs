@@ -91,10 +91,23 @@ fn installed(world: &World) -> PathBuf {
     world.home().join(".local/share/arc/addons/provider")
 }
 
+/// Saves a sign-in of `arc login --provider`, as `arc` writes it.
+fn sign_in_as_provider(world: &World) {
+    let dir = world.home().join(".config/arc");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.toml"),
+        "account_url = \"https://gateway.test\"\n\n[provider_session]\nworkspace = \"seller\"\n\
+         token = \"lqc_seller\"\nscopes = [\"provider\", \"provider_manage\"]\n",
+    )
+    .unwrap();
+}
+
 #[test]
-fn an_enabled_add_on_gets_its_arguments_unchanged_and_the_key() {
+fn an_enabled_add_on_gets_its_arguments_unchanged_and_the_provider_sign_in() {
     let world = World::new();
-    Site(&world).release("0.1.0", 1);
+    sign_in_as_provider(&world);
+    Site(&world).release("0.1.0", 2);
     ok(&world, &["enable", "provider"]);
     assert!(ok(&world, &["enable"]).contains("0.1.0"));
 
@@ -103,28 +116,29 @@ fn an_enabled_add_on_gets_its_arguments_unchanged_and_the_key() {
     assert_eq!(output.status.code(), Some(7), "{}", stderr(&output));
     assert_eq!(output.stdout, b"provider 0.1.0\n");
     assert_eq!(world.args(), typed[1..]);
-    assert_eq!(world.tool_env("ARCHITECT_API_KEY").unwrap(), "sk-test");
-    assert_eq!(
-        world.tool_env("ARCHITECT_BASE_URL").unwrap(),
-        world.base_url
-    );
-    assert_eq!(world.tool_env("INFERENCE_ADDON_PROTOCOL").unwrap(), "1");
+    for (name, value) in [
+        ("INFERENCE_PROVIDER_TOKEN", "lqc_seller"),
+        ("INFERENCE_WORKSPACE", "seller"),
+        ("INFERENCE_ACCOUNT_URL", "https://gateway.test"),
+        ("ARCHITECT_BASE_URL", &world.base_url),
+        ("INFERENCE_ADDON_PROTOCOL", "2"),
+    ] {
+        assert_eq!(world.tool_env(name).as_deref(), Some(value), "{name}");
+    }
 }
 
 #[test]
-fn an_add_on_starts_without_a_key_for_help_and_before_a_sign_in() {
+fn an_add_on_never_gets_the_api_key_and_starts_before_a_provider_sign_in() {
     let world = World::new();
-    Site(&world).release("0.1.0", 1);
+    Site(&world).release("0.1.0", 2);
     ok(&world, &["enable", "provider"]);
-    assert_eq!(arc(&world, &["provider", "--help"]).status.code(), Some(7));
-    assert_eq!(world.tool_env("ARCHITECT_API_KEY"), None);
-
-    let status = command(&world, &["provider", "login"])
-        .env_remove("ARCHITECT_API_KEY")
+    let status = command(&world, &["provider", "list"])
+        .env("INFERENCE_PROVIDER_TOKEN", "lqc_of_the_shell")
         .status()
         .unwrap();
     assert_eq!(status.code(), Some(7));
     assert_eq!(world.tool_env("ARCHITECT_API_KEY"), None);
+    assert_eq!(world.tool_env("INFERENCE_PROVIDER_TOKEN"), None);
 }
 
 #[test]
@@ -134,7 +148,7 @@ fn an_add_on_that_is_not_enabled_does_not_run_from_the_path() {
     refused(&world, &["provider"], "run `arc enable provider`");
     assert!(!Path::new(&world.home().join("record/args")).exists());
 
-    Site(&world).release("0.1.0", 1);
+    Site(&world).release("0.1.0", 2);
     ok(&world, &["enable", "provider"]);
     let record = installed(&world).join("installed.json");
     std::fs::write(record, r#"{"version":"0.1.0","protocol":0}"#).unwrap();
@@ -154,13 +168,13 @@ fn a_download_that_is_not_right_installs_nothing() {
     site.write("addons/provider/latest.json", b"<!doctype html>");
     refused(&world, &["enable", "provider"], "has no release yet");
 
-    let path = site.release("0.1.0", 2);
+    let path = site.release("0.1.0", 3);
     refused(&world, &["enable", "provider"], "needs a newer arc");
-    site.manifest("0.1.0", 0, &path, "");
+    site.manifest("0.1.0", 1, &path, "");
     refused(&world, &["enable", "provider"], "no release for this arc");
-    site.manifest("0.1.0", 1, &path, &"0".repeat(64));
+    site.manifest("0.1.0", 2, &path, &"0".repeat(64));
     refused(&world, &["enable", "provider"], "checksum");
-    site.manifest("../../x", 1, &path, &"0".repeat(64));
+    site.manifest("../../x", 2, &path, &"0".repeat(64));
     refused(&world, &["enable", "provider"], "is not a version");
     assert!(!installed(&world).exists());
 }
@@ -170,16 +184,16 @@ fn update_replaces_an_enabled_add_on_and_adds_no_other() {
     let world = World::new();
     let site = Site(&world);
     site.write("latest.json", br#"{"version":"0.0.1","assets":{}}"#);
-    site.release("0.1.0", 1);
+    site.release("0.1.0", 2);
     ok(&world, &["update"]);
     assert!(!installed(&world).exists());
 
     ok(&world, &["enable", "provider"]);
-    site.release("0.2.0", 1);
+    site.release("0.2.0", 2);
     ok(&world, &["update"]);
     assert_eq!(arc(&world, &["provider"]).stdout, b"provider 0.2.0\n");
 
-    site.release("0.3.0", 2);
+    site.release("0.3.0", 3);
     refused(&world, &["update"], "cannot update provider");
     assert_eq!(arc(&world, &["provider"]).stdout, b"provider 0.2.0\n");
 }
@@ -197,7 +211,7 @@ fn an_update_takes_the_archive_that_holds_only_arc() {
 fn a_new_arc_installs(small: bool) {
     let world = World::new();
     let site = Site(&world);
-    site.release("0.1.0", 1);
+    site.release("0.1.0", 2);
     ok(&world, &["enable", "provider"]);
 
     let new = archive(

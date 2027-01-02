@@ -25,6 +25,8 @@ pub enum Scope {
     Keys,
     Projects,
     Provider,
+    #[serde(rename = "provider_manage")]
+    ProviderManage,
 }
 
 impl Scope {
@@ -35,6 +37,7 @@ impl Scope {
             Self::Keys => "keys",
             Self::Projects => "projects",
             Self::Provider => "provider",
+            Self::ProviderManage => "provider_manage",
         }
     }
 }

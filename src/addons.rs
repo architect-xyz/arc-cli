@@ -2,14 +2,14 @@
 //!
 //! `arc` holds the names of its add-ons and none of their code. It starts an
 //! add-on only from its own data folder. A program of the same name on `PATH`
-//! never runs, because an add-on gets a key.
+//! never runs, because an add-on gets a token.
 
 use crate::config::{Settings, write_atomic};
 use crate::harness::env::Env;
 use crate::harness::{BASE_URL_VAR, KEY_VAR};
+use crate::launch;
 use crate::release::{self, Assets};
 use crate::ui::{self, Spinner};
-use crate::{key_check, launch};
 use anyhow::{Context, Result, anyhow, bail};
 use clap::ValueEnum;
 use console::style;
@@ -22,9 +22,10 @@ use std::path::{Path, PathBuf};
 
 /// The version of the contract between `arc` and an add-on: the variables in
 /// [`environment`]. Increase it when an old add-on cannot run with them.
-const PROTOCOL: u32 = 1;
+const PROTOCOL: u32 = 2;
 
 const PROTOCOL_VAR: &str = "INFERENCE_ADDON_PROTOCOL";
+const PROVIDER_TOKEN_VAR: &str = "INFERENCE_PROVIDER_TOKEN";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Addon {
@@ -129,7 +130,7 @@ impl Store {
 }
 
 /// `$XDG_DATA_HOME/arc`, else `~/.local/share/arc`. A relative path is not
-/// used, because a program in the current folder could then get the key.
+/// used, because a program in the current folder could then get the token.
 fn data_dir(env: &impl Fn(&str) -> Option<String>) -> Result<PathBuf> {
     let absolute = |name| env(name).map(PathBuf::from).filter(|p| p.is_absolute());
     absolute("XDG_DATA_HOME")
@@ -286,30 +287,27 @@ pub async fn run(settings: &Settings, addon: Addon, args: &[String]) -> Result<i
         );
     }
     let program = store.program(&installed.version);
-    let key = if settings.api_key.is_some() && !asks_for_help(args) {
-        Some(key_check::checked_key(settings).await?)
-    } else {
-        None
-    };
-    launch::run_addon(settings, name, &program, args, key, |key| {
-        environment(settings, key)
-    })
-    .await
+    launch::run_addon(name, &program, args, &environment(settings)).await
 }
 
-/// Help needs no key, so it also works with no connection.
-fn asks_for_help(args: &[String]) -> bool {
-    matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h" | "--version" | "-V"))
-}
-
-fn environment(settings: &Settings, key: Option<&str>) -> Env {
+/// The provider sign-in goes to the add-on. The API key of the person buys
+/// inference, which no add-on does, so the add-on does not get it.
+fn environment(settings: &Settings) -> Env {
+    let provider = settings.config.provider_session.as_ref();
     let mut env = Env::default();
     env.set(PROTOCOL_VAR, PROTOCOL.to_string());
     env.set(BASE_URL_VAR, &settings.base_url);
     for (name, value) in [
-        (KEY_VAR, key),
+        (KEY_VAR, None),
+        (
+            PROVIDER_TOKEN_VAR,
+            provider.map(|session| session.token.token.as_str()),
+        ),
         ("INFERENCE_ACCOUNT_URL", settings.account_url.as_deref()),
-        ("INFERENCE_WORKSPACE", settings.signed_in_workspace()),
+        (
+            "INFERENCE_WORKSPACE",
+            provider.map(|session| session.workspace.as_str()),
+        ),
     ] {
         match value {
             Some(value) => env.set(name, value),

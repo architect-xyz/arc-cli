@@ -166,7 +166,7 @@ pub enum Command {
         /// Also let the token list and make projects, and upload prompts with consent
         #[arg(long)]
         projects: bool,
-        /// Sign in to answer reservations for a provider. You must be an owner or admin of the workspace that owns it. Your other sign-in and key stay as they are.
+        /// Sign in to answer reservations for a provider and to manage it. You must be an owner or admin of the workspace that owns it. Your other sign-in and key stay as they are.
         #[arg(long, conflicts_with_all = ["key", "write", "keys", "projects", "base_url", "account_url"])]
         provider: bool,
         /// Print the address and do not open it

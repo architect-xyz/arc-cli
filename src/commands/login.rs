@@ -267,7 +267,8 @@ async fn approve_in_browser(
     Ok((token, account))
 }
 
-/// Signs in to answer reservations for the providers of a workspace. The
+/// Signs in to answer reservations for the providers of a workspace and to
+/// manage them. The
 /// other sign-in, the keys and the active workspace stay as they are.
 pub async fn login_provider(settings: &mut Settings, open_browser: bool) -> Result<()> {
     let notes = [
@@ -276,7 +277,7 @@ pub async fn login_provider(settings: &mut Settings, open_browser: bool) -> Resu
     ];
     let (token, account) = approve_in_browser(
         settings,
-        &[Scope::Provider],
+        &[Scope::Provider, Scope::ProviderManage],
         &notes,
         open_browser,
         "arc login --provider",
@@ -714,7 +715,7 @@ mod tests {
         let before = settings.config.clone();
         login_provider(&mut settings, false).await.unwrap();
 
-        assert!(seen.lock().unwrap()[0].contains(r#""scopes":["provider"]"#));
+        assert!(seen.lock().unwrap()[0].contains(r#""scopes":["provider","provider_manage"]"#));
         let mut saved = Config::load(&dir.path().join("config.toml")).unwrap();
         let provider = saved.provider_session.take().unwrap();
         assert_eq!(provider.workspace, "seller");

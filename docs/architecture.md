@@ -51,7 +51,7 @@ package. `src/addons.rs` holds the list of the add-ons.
 ```json
 {
   "version": "0.1.0",
-  "protocol": 1,
+  "protocol": 2,
   "assets": {
     "aarch64-apple-darwin": {
       "path": "addons/provider/v0.1.0/arc-provider-0.1.0-aarch64-apple-darwin.tar.gz",
@@ -65,19 +65,19 @@ A `path` starts at the release site. The archive is a `.tar.gz` file that
 holds the program.
 
 `protocol` is the version of the contract between `arc` and the add-on. `arc`
-installs and starts only an add-on with its own protocol. In protocol 1, the
+installs and starts only an add-on with its own protocol. In protocol 2, the
 add-on gets its arguments unchanged and these variables:
 
 | Variable                   | Value                                                        |
 | -------------------------- | ------------------------------------------------------------ |
-| `INFERENCE_ADDON_PROTOCOL` | `1`.                                                         |
+| `INFERENCE_ADDON_PROTOCOL` | `2`.                                                         |
 | `ARCHITECT_BASE_URL`       | The address of the exchange.                                 |
-| `ARCHITECT_API_KEY`        | The key. Not set before a sign-in, or when the only argument asks for the help or the version. |
+| `INFERENCE_PROVIDER_TOKEN` | The token of `arc login --provider`. Not set before that sign-in. |
 | `INFERENCE_ACCOUNT_URL`    | The address of the account gateway, if `arc` knows it.       |
-| `INFERENCE_WORKSPACE`      | The workspace of the sign-in, if there is one.               |
+| `INFERENCE_WORKSPACE`      | The workspace of the provider sign-in, if there is one.      |
 
-The key is a session key when the exchange gives one. It ends when the add-on
-stops, and after one day at the latest.
+`arc` removes `ARCHITECT_API_KEY` from the environment of an add-on. That key
+buys inference, and no add-on needs it.
 
 ## Vocabulary
 
