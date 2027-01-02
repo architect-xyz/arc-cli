@@ -1,0 +1,108 @@
+# Builds an add-on of `arc` and makes the release `arc-<add-on>-v<VERSION>`.
+# VERSION is `package.version` in addons/<add-on>/Cargo.toml. The release needs
+# a `## <VERSION>` section in addons/<add-on>/CHANGELOG.md, which gives its
+# notes. It is never the "latest" release, because that one is always `arc`.
+name: Release add-on
+
+on:
+  workflow_dispatch:
+    inputs:
+      addon:
+        description: The add-on to release
+        type: choice
+        options: [provider]
+        default: provider
+
+permissions:
+  contents: read
+
+env:
+  ADDON: ${{ inputs.addon }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::release only from main"
+            exit 1
+          fi
+          VERSION=$(sed -n '/^\[package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "addons/${ADDON}/Cargo.toml")
+          if gh release view "arc-${ADDON}-v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::arc-${ADDON}-v${VERSION} exists. Increase the version first."
+            exit 1
+          fi
+          awk -v want="${VERSION}" '/^## /{on = ($2 == want); next} on' "addons/${ADDON}/CHANGELOG.md" > notes.md
+          if ! grep -q . notes.md; then
+            echo "::error::addons/${ADDON}/CHANGELOG.md has no section for ${VERSION}"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-15 }
+          - { target: x86_64-apple-darwin, os: macos-15, cross: true }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup show
+          rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --package "arc-${ADDON}" --target ${{ matrix.target }}
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: "true"
+          CARGO_PROFILE_RELEASE_LTO: fat
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+      # The Intel macOS binary does not run on the Apple silicon runner.
+      - name: Check the version of the binary
+        if: ${{ !matrix.cross }}
+        run: test "$("./target/${{ matrix.target }}/release/arc-${ADDON}" --version)" = "arc ${ADDON} ${{ needs.check.outputs.version }}"
+      - name: Package
+        run: |
+          NAME="arc-${ADDON}-${{ needs.check.outputs.version }}-${{ matrix.target }}.tar.gz"
+          mkdir -p dist
+          tar -cf - -C "target/${{ matrix.target }}/release" "arc-${ADDON}" | gzip -9 > "dist/${NAME}"
+          (cd dist && shasum -a 256 "${NAME}" > "${NAME}.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addon-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notes
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: addon-*
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "arc-${ADDON}-v${{ needs.check.outputs.version }}" dist/* --latest=false \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "arc-${ADDON} ${{ needs.check.outputs.version }}" --notes-file notes.md

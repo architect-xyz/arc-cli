@@ -23,6 +23,10 @@ Only a maintainer releases. A release is public and users get it with
    gh workflow run release.yml -R architect-xyz/arc-cli --ref main
    ```
 
+To release the `provider` add-on, do the same with the `Cargo.toml` and the
+`CHANGELOG.md` in `addons/provider/`, and start `release-addon.yml`. Its release
+is `arc-provider-v<version>`.
+
 The workflow refuses a version that is already released or has no changelog
 section. It builds macOS and Linux (Intel and Arm) and makes the GitHub release
 `v<version>` with a checksum for each file.
