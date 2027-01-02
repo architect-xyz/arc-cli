@@ -1,0 +1,18 @@
+install = "curl -fsSL https://www.openinterpreter.com/install | sh"
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[files]]
+content = '''model = "{{model}}"
+model_provider = "architect"
+web_search = "disabled"
+
+[model_providers.architect]
+name = "Architect Inference"
+base_url = "{{origin}}/v1"
+env_key = "ARCHITECT_API_KEY"
+env_key_instructions = "{{keys_hint}}"
+model_catalog_url = "{{origin}}/v1/codex/models"
+http_headers = { "X-Title" = "Open Interpreter", "x-architect-cap-usd" = "1.00", "x-architect-reasoning-fallback" = "any" }'''
+path = "~/.openinterpreter/architect.config.toml"

@@ -285,6 +285,7 @@ pub fn all() -> &'static [&'static Tool] {
         &agents::kilo::TOOL,
         &agents::kimi_cli::TOOL,
         &agents::aider::TOOL,
+        &agents::open_interpreter::TOOL,
         &apps::openwebui::TOOL,
         &apps::cherry::TOOL,
         &apps::rikkahub::TOOL,
@@ -832,8 +833,15 @@ mod tests {
     /// The tools whose plan can carry a header. The others read their provider
     /// from a file that the plan does not write, so their requests carry no
     /// launcher and show as the tool alone.
-    const NAMES_THE_COMMAND: [&str; 6] =
-        ["claude-code", "codex", "opencode", "goose", "crush", "omp"];
+    const NAMES_THE_COMMAND: [&str; 7] = [
+        "claude-code",
+        "codex",
+        "opencode",
+        "goose",
+        "crush",
+        "omp",
+        "open-interpreter",
+    ];
 
     #[test]
     fn a_plan_names_the_command_and_a_guide_does_not() {

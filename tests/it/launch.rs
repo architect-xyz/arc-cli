@@ -142,6 +142,7 @@ fn a_resume_option_reaches_each_tool_that_has_one() {
         ("kilo", "kilo", vec!["--continue"]),
         ("kimi-cli", "kimi", vec!["--continue"]),
         ("aider", "aider", vec!["--restore-chat-history"]),
+        ("open-interpreter", "interpreter", vec!["resume", "--last"]),
     ] {
         let world = World::new();
         world.fake_tool(program);

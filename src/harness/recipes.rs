@@ -55,6 +55,10 @@ const FILES: &[(&str, &str)] = &[
     ("n8n", include_str!("../../recipes/n8n.toml")),
     ("omp", include_str!("../../recipes/omp.toml")),
     (
+        "open-interpreter",
+        include_str!("../../recipes/open-interpreter.toml"),
+    ),
+    (
         "openai-agents-sdk",
         include_str!("../../recipes/openai-agents-sdk.toml"),
     ),

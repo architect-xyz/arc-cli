@@ -154,6 +154,7 @@ fn no_other_tool_reads_the_model_settings_of_claude_code() {
         ("kilo", "kilo"),
         ("kimi-cli", "kimi"),
         ("aider", "aider"),
+        ("open-interpreter", "interpreter"),
         ("openhands-cli", "openhands"),
         ("hermes-agent", "hermes"),
         ("openclaw", "openclaw"),

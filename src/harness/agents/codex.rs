@@ -21,11 +21,12 @@ pub static TOOL: Tool = Tool {
     guide,
 };
 
-/// The headers of the provider, as an inline TOML table.
-fn header_table(launch: &Launch<'_>, via: bool) -> String {
-    let headers: Vec<String> = via
-        .then(|| (VIA_HEADER, VIA_VALUE.to_string()))
-        .into_iter()
+/// The headers of the provider, as an inline TOML table: the headers of the
+/// tool in `own`, then the purchasing headers.
+pub(super) fn header_table(launch: &Launch<'_>, own: &[(&'static str, &str)]) -> String {
+    let headers: Vec<String> = own
+        .iter()
+        .map(|(name, value)| (*name, (*value).to_string()))
         .chain(launch.purchase_headers())
         .map(|(name, value)| format!("\"{name}\" = {}", toml_string(&value)))
         .collect();
@@ -38,7 +39,10 @@ fn header_table(launch: &Launch<'_>, via: bool) -> String {
 /// `api_key_model_discovery` makes Codex read `model_catalog_url`. Without
 /// it, Codex uses fallback metadata for each model. Web search runs on
 /// OpenAI's servers, which the exchange cannot reach, so it is off.
-fn settings(launch: &Launch<'_>) -> Vec<String> {
+///
+/// A fork of Codex reads the same settings. It names itself in `own`, because
+/// it sends the user agent of Codex.
+pub(super) fn settings(launch: &Launch<'_>, own: &[(&'static str, &str)]) -> Vec<String> {
     let v1 = launch.v1();
     let mut settings = vec![
         format!("model={}", toml_string(launch.model)),
@@ -59,7 +63,7 @@ fn settings(launch: &Launch<'_>) -> Vec<String> {
     }
     settings.push(format!(
         "model_providers.architect.http_headers={}",
-        header_table(launch, true)
+        header_table(launch, own)
     ));
     settings
 }
@@ -67,7 +71,7 @@ fn settings(launch: &Launch<'_>) -> Vec<String> {
 fn plan(launch: &Launch<'_>) -> Plan {
     Plan::new("codex")
         .args(
-            settings(launch)
+            settings(launch, &[(VIA_HEADER, VIA_VALUE)])
                 .into_iter()
                 .flat_map(|s| ["-c".to_string(), s]),
         )
@@ -76,7 +80,7 @@ fn plan(launch: &Launch<'_>) -> Plan {
 
 fn guide(launch: &Launch<'_>) -> Guide {
     let v1 = launch.v1();
-    let headers = header_table(launch, false);
+    let headers = header_table(launch, &[]);
     let profile = format!(
         "model = {model}\nmodel_provider = \"architect\"\nweb_search = \"disabled\"\nsuppress_unstable_features_warning = true\n\n[features]\napi_key_model_discovery = true\n\n[model_providers.architect]\nname = \"Architect Inference\"\nbase_url = {v1q}\nenv_key = \"{KEY_VAR}\"\nmodel_catalog_url = {catalog}\nhttp_headers = {headers}",
         model = toml_string(launch.model),
