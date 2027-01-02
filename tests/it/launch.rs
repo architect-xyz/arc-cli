@@ -144,6 +144,7 @@ fn a_resume_option_reaches_each_tool_that_has_one() {
         ("aider", "aider", vec!["--restore-chat-history"]),
         ("open-interpreter", "interpreter", vec!["resume", "--last"]),
         ("codewhale", "codewhale", vec!["--continue"]),
+        ("deepagents", "dcode", vec!["--resume"]),
     ] {
         let world = World::new();
         world.fake_tool(program);

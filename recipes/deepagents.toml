@@ -1,0 +1,33 @@
+install = '''# Python 3.14. Or: uv tool install deepagents-code
+pip install deepagents-code'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+# Deep Agents Code reads this folder instead of `~/.deepagents`, so its own settings and saved keys stay as they are.
+DEEPAGENTS_HOME = "$HOME/.arc/deepagents"
+# One header on each line. A table in the settings file reaches only the models that it names.
+OPENAI_CUSTOM_HEADERS = "X-Title: Deep Agents Code\nx-architect-cap-usd: {{cap_usd:1.00}}\nx-architect-reasoning-fallback: any"
+
+[[files]]
+content = '''[models]
+default = "architect:{{model}}"
+
+[models.providers.architect]
+display_name = "Architect Inference"
+class_path = "langchain_openai:ChatOpenAI"
+base_url = "{{origin}}/v1"
+api_key_env = "ARCHITECT_API_KEY"
+models = ["{{model}}"]
+
+[models.providers.architect.params]
+max_tokens = {{output_limit}}
+stream_usage = true
+use_responses_api = false
+
+[models.providers.architect.profile]
+max_input_tokens = {{context_limit}}
+'''
+path = "~/.arc/deepagents/config.toml"
+
+[cli]
+install = "uv tool install deepagents-code"

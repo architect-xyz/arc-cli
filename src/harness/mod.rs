@@ -288,6 +288,7 @@ pub fn all() -> &'static [&'static Tool] {
         &agents::open_interpreter::TOOL,
         &agents::nanobot::TOOL,
         &agents::codewhale::TOOL,
+        &agents::deepagents::TOOL,
         &apps::openwebui::TOOL,
         &apps::cherry::TOOL,
         &apps::rikkahub::TOOL,

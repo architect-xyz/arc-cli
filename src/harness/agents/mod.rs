@@ -5,6 +5,7 @@ pub(super) mod codewhale;
 pub(super) mod codex;
 pub(super) mod copilot;
 pub(super) mod crush;
+pub(super) mod deepagents;
 pub(super) mod dsh;
 pub(super) mod factory_droid;
 pub(super) mod freehand;

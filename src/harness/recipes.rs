@@ -25,6 +25,7 @@ const FILES: &[(&str, &str)] = &[
     ("cline", include_str!("../../recipes/cline.toml")),
     ("codewhale", include_str!("../../recipes/codewhale.toml")),
     ("codex", include_str!("../../recipes/codex.toml")),
+    ("deepagents", include_str!("../../recipes/deepagents.toml")),
     ("comfyui", include_str!("../../recipes/comfyui.toml")),
     (
         "copilot-cli",
