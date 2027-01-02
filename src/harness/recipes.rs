@@ -23,6 +23,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../recipes/claude-code.toml"),
     ),
     ("cline", include_str!("../../recipes/cline.toml")),
+    ("codewhale", include_str!("../../recipes/codewhale.toml")),
     ("codex", include_str!("../../recipes/codex.toml")),
     ("comfyui", include_str!("../../recipes/comfyui.toml")),
     (

@@ -1,6 +1,7 @@
 pub mod aider;
 pub mod claude;
 pub(super) mod cline;
+pub(super) mod codewhale;
 pub(super) mod codex;
 pub(super) mod copilot;
 pub(super) mod crush;

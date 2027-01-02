@@ -1,0 +1,28 @@
+install = '''# Node.js 22 or newer
+npm install -g codewhale'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+# Codewhale reads this folder instead of `~/.codewhale`, so its own settings and saved keys stay as they are.
+CODEWHALE_HOME = "$HOME/.arc/codewhale"
+
+[[files]]
+content = '''provider = "architect"
+telemetry = false
+check_for_updates = false
+
+[catalog]
+auto_refresh = false
+
+[providers.architect]
+kind = "openai-compatible"
+base_url = "{{origin}}/v1"
+api_key_env = "ARCHITECT_API_KEY"
+model = "{{model}}"
+context_window = {{context_limit}}
+http_headers = { "X-Title" = "Codewhale", "x-architect-cap-usd" = "{{cap_usd:1.00}}", "x-architect-reasoning-fallback" = "any" }
+'''
+path = "~/.arc/codewhale/config.toml"
+
+[cli]
+install = "npm install -g codewhale"

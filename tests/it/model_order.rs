@@ -156,6 +156,7 @@ fn no_other_tool_reads_the_model_settings_of_claude_code() {
         ("aider", "aider"),
         ("open-interpreter", "interpreter"),
         ("nanobot", "nanobot"),
+        ("codewhale", "codewhale"),
         ("openhands-cli", "openhands"),
         ("hermes-agent", "hermes"),
         ("openclaw", "openclaw"),
