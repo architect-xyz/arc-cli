@@ -53,6 +53,7 @@ const FILES: &[(&str, &str)] = &[
     ("llamaindex", include_str!("../../recipes/llamaindex.toml")),
     ("mcp", include_str!("../../recipes/mcp.toml")),
     ("n8n", include_str!("../../recipes/n8n.toml")),
+    ("nanobot", include_str!("../../recipes/nanobot.toml")),
     ("omp", include_str!("../../recipes/omp.toml")),
     (
         "open-interpreter",

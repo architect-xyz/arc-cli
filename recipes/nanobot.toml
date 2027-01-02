@@ -1,0 +1,35 @@
+install = '''# Python 3.11 or newer. Or: uv tool install nanobot-ai
+pip install nanobot-ai'''
+
+[env.vars]
+ARCHITECT_API_KEY = "sk-architect-..."
+
+[[files]]
+content = '''{
+  "agents": {
+    "defaults": {
+      "workspace": "~/.arc/nanobot/workspace",
+      "provider": "custom",
+      "model": "{{model}}",
+      "contextWindowTokens": {{context_limit}},
+      "maxTokens": {{output_limit}},
+      "dream": { "enabled": false }
+    }
+  },
+  "providers": {
+    "custom": {
+      "apiBase": "{{origin}}/v1",
+      "apiKey": "${ARCHITECT_API_KEY}",
+      "extraHeaders": {
+        "X-Title": "nanobot",
+        "x-architect-cap-usd": "{{cap_usd:1.00}}",
+        "x-architect-reasoning-fallback": "any"
+      }
+    }
+  }
+}
+'''
+path = "~/.arc/nanobot/config.json"
+
+[cli]
+install = "uv tool install nanobot-ai"

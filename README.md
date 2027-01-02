@@ -67,6 +67,7 @@ arc           # open the menu
 | Qwen Code          | `arc qwen-code` | Mistral Vibe  | `arc mistral-vibe` |
 | Kilo Code          | `arc kilo`      | Kimi Code     | `arc kimi-cli`   |
 | Aider              | `arc aider`     | Open Interpreter | `arc interpreter` |
+| nanobot            | `arc nanobot`   |               |                  |
 
 - **Apps.** `arc connect <tool>` shows the values to paste into Cursor, Roo
   Code, Open WebUI, Cherry Studio, n8n, ComfyUI and others.

@@ -13,6 +13,7 @@ pub(super) mod hermes;
 pub(super) mod kilo;
 pub(super) mod kimi_cli;
 pub(super) mod mistral_vibe;
+pub(super) mod nanobot;
 pub(super) mod omp;
 pub(super) mod open_interpreter;
 pub(super) mod openclaw;

@@ -155,6 +155,7 @@ fn no_other_tool_reads_the_model_settings_of_claude_code() {
         ("kimi-cli", "kimi"),
         ("aider", "aider"),
         ("open-interpreter", "interpreter"),
+        ("nanobot", "nanobot"),
         ("openhands-cli", "openhands"),
         ("hermes-agent", "hermes"),
         ("openclaw", "openclaw"),
